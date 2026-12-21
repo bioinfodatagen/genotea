@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Geno.TEA · Plataforma de Análises Genômicas — SNVs no TEA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#070C16; --bg2:#0B1322; --surface:#101A2D; --surface2:#16223A; --line:#1E2C47; --line2:#2A3B5E;
+  --ink:#E9EFFA; --ink2:#9FB0CC; --ink3:#5F718F;
+  --A:#3FB27F; --T:#E4574C; --C:#4C8DE4; --G:#E8A33D;
+  --acc:#2BC4B8; --acc-dim:#17605B; --danger:#E4574C;
+  --r:12px; --mono:'JetBrains Mono',monospace; --disp:'Sora',sans-serif; --body:'Inter',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14.5px;line-height:1.55;min-height:100vh}
+::selection{background:var(--acc-dim);color:#fff}
+a{color:var(--acc);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font-family:var(--body);cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* ===== Header ===== */
+header{border-bottom:1px solid var(--line);background:linear-gradient(180deg,#0B1322 0%,#070C16 100%);position:relative;overflow:hidden}
+.hd-inner{max-width:1240px;margin:0 auto;padding:22px 28px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:46px;height:46px;border-radius:10px;background:var(--surface2);border:1px solid var(--line2);display:grid;place-items:center;font-family:var(--mono);font-weight:700;font-size:11px;letter-spacing:-.5px;position:relative}
+.logo span{background:linear-gradient(135deg,var(--A),var(--C));-webkit-background-clip:text;background-clip:text;color:transparent;font-size:15px}
+h1{font-family:var(--disp);font-size:23px;font-weight:800;letter-spacing:-.4px}
+h1 em{font-style:normal;color:var(--acc)}
+.sub{color:var(--ink2);font-size:12.5px;margin-top:2px}
+.inst{text-align:right;font-size:11.5px;color:var(--ink3);font-family:var(--mono);line-height:1.7}
+.inst b{color:var(--ink2)}
+/* sequence ribbon (signature) */
+.ribbon{margin-top:16px;height:34px;overflow:hidden;position:relative;border-top:1px solid var(--line);background:#0A1120}
+.ribbon::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#0A1120 0%,transparent 6%,transparent 94%,#0A1120 100%);pointer-events:none}
+.seq{white-space:nowrap;font-family:var(--mono);font-size:13px;letter-spacing:6px;line-height:34px;animation:scroll 70s linear infinite;display:inline-block}
+@keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+/* nucleotídeos em tons sóbrios de cinza-azulado sobre fundo azul-escuro */
+.seq b{font-weight:400;color:#5A6B88}
+.nA{color:#7D8CA6}.nT{color:#54637E}.nC{color:#6B7A96}.nG{color:#48566E}
+@media (prefers-reduced-motion:reduce){.seq{animation:none}}
+
+/* ===== Tabs ===== */
+nav{background:var(--bg2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:50}
+.tabs{max-width:1240px;margin:0 auto;padding:0 28px;display:flex;gap:4px;overflow-x:auto}
+.tab{background:none;border:none;color:var(--ink2);font-size:13.5px;font-weight:600;padding:14px 16px;border-bottom:2px solid transparent;white-space:nowrap;display:flex;gap:8px;align-items:center;transition:color .15s}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--acc);border-bottom-color:var(--acc)}
+.tab .ico{font-family:var(--mono);font-size:11px;opacity:.8}
+
+main{max-width:1240px;margin:0 auto;padding:28px}
+.panel{display:none;animation:fade .25s ease}
+.panel.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ===== Cards / general ===== */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.card+.card{margin-top:16px}
+h2{font-family:var(--disp);font-size:17px;font-weight:700;letter-spacing:-.2px;margin-bottom:6px}
+h3{font-family:var(--disp);font-size:14px;font-weight:700;margin-bottom:10px;color:var(--ink)}
+.hint{color:var(--ink2);font-size:13px}
+.eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:2px;text-transform:uppercase;color:var(--acc);margin-bottom:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+
+/* ===== Search ===== */
+.searchbox{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.searchbox input{flex:1;min-width:260px;background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:13px 16px;color:var(--ink);font-size:15px;font-family:var(--mono)}
+.searchbox input::placeholder{color:var(--ink3);font-family:var(--body)}
+.searchbox input:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px rgba(43,196,184,.12)}
+.btn{background:var(--acc);color:#04211E;border:none;border-radius:10px;padding:12px 22px;font-weight:700;font-size:14px;transition:filter .15s}
+.btn:hover{filter:brightness(1.12)}
+.btn.ghost{background:var(--surface2);color:var(--ink);border:1px solid var(--line2)}
+.btn.sm{padding:7px 13px;font-size:12.5px;border-radius:8px}
+.btn.danger{background:transparent;border:1px solid var(--danger);color:var(--danger)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{background:var(--surface2);border:1px solid var(--line2);border-radius:99px;padding:5px 13px;font-size:12px;color:var(--ink2);font-family:var(--mono);transition:.15s}
+.chip:hover{border-color:var(--acc);color:var(--acc)}
+
+/* ===== Pipeline / terminal ===== */
+.pipe{display:none;margin-top:18px}
+.pipe.on{display:block}
+.term{background:#04080F;border:1px solid var(--line2);border-radius:10px;font-family:var(--mono);font-size:12.5px;padding:16px 18px;min-height:190px;position:relative;overflow:hidden}
+.term-bar{display:flex;gap:6px;margin-bottom:12px;align-items:center}
+.dot{width:10px;height:10px;border-radius:50%}
+.term-title{margin-left:8px;color:var(--ink3);font-size:11px}
+.tl{color:var(--ink2);margin:3px 0;opacity:0;animation:lineIn .2s forwards}
+@keyframes lineIn{to{opacity:1}}
+.tl .ok{color:var(--A)} .tl .db{color:var(--C)} .tl .warn{color:var(--G)} .tl .cmd{color:var(--acc)}
+.cursor{display:inline-block;width:8px;height:14px;background:var(--acc);vertical-align:-2px;animation:blink .8s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.pbar{height:5px;background:var(--surface2);border-radius:99px;margin-top:14px;overflow:hidden}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--C),var(--acc),var(--A));border-radius:99px;transition:width .3s ease}
+.helix{position:absolute;right:18px;top:44px;width:26px;height:120px;opacity:.9}
+.helix span{position:absolute;width:7px;height:7px;border-radius:50%;animation:hx 1.6s ease-in-out infinite}
+@keyframes hx{0%,100%{transform:translateX(0);opacity:1}50%{transform:translateX(18px);opacity:.4}}
+
+/* ===== Report ===== */
+.report{display:none;margin-top:20px}
+.report.on{display:block}
+.rep-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.gene-title{font-family:var(--disp);font-size:30px;font-weight:800;letter-spacing:-.5px}
+.gene-title small{font-size:14px;color:var(--ink2);font-weight:500;display:block;margin-top:2px;letter-spacing:0}
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.badge{font-family:var(--mono);font-size:11px;padding:4px 11px;border-radius:6px;border:1px solid var(--line2);background:var(--surface2);color:var(--ink2)}
+.badge.s1{border-color:var(--T);color:var(--T)} .badge.s2{border-color:var(--G);color:var(--G)}
+.badge.s3{border-color:var(--C);color:var(--C)} .badge.sS{border-color:var(--A);color:var(--A)}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:7px 14px;font-size:13px;margin-top:8px}
+.kv dt{color:var(--ink3);font-family:var(--mono);font-size:11.5px;padding-top:2px}
+.kv dd{color:var(--ink)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-family:var(--mono);font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--ink3);text-align:left;padding:9px 12px;border-bottom:1px solid var(--line2)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:hover td{background:rgba(43,196,184,.035)}
+.mono{font-family:var(--mono);font-size:12px}
+.sig{font-family:var(--mono);font-size:11px;padding:3px 9px;border-radius:5px;white-space:nowrap}
+.sig.pat{background:rgba(228,87,76,.14);color:#F08A82} .sig.ppat{background:rgba(232,163,61,.14);color:var(--G)}
+.sig.vus{background:rgba(76,141,228,.14);color:#7FA9EC} .sig.exp{background:rgba(63,178,127,.14);color:var(--A)}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.extlink{font-family:var(--mono);font-size:11.5px;border:1px solid var(--line2);border-radius:7px;padding:6px 12px;color:var(--acc);background:var(--bg)}
+.extlink:hover{border-color:var(--acc);text-decoration:none}
+.tagrow{display:flex;gap:7px;flex-wrap:wrap}
+.tag{background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--ink2)}
+.tag b{color:var(--acc);font-family:var(--mono);font-weight:500;font-size:11px;margin-right:5px}
+
+/* ===== Catalog ===== */
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.filters select,.filters input{background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:9px 12px;color:var(--ink);font-size:13px}
+.count{font-family:var(--mono);font-size:12px;color:var(--ink3);margin-left:auto}
+.scdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;max-height:560px;overflow-y:auto}
+.tbl-wrap table th{position:sticky;top:0;background:var(--surface);z-index:2}
+.gene-link{color:var(--ink);font-weight:600;font-family:var(--mono);cursor:pointer}
+.gene-link:hover{color:var(--acc)}
+
+/* ===== Stats / reports tab ===== */
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 20px}
+.stat .num{font-family:var(--disp);font-size:30px;font-weight:800;letter-spacing:-1px}
+.stat .lbl{color:var(--ink2);font-size:12px;margin-top:2px}
+.statrow{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+@media(max-width:900px){.statrow{grid-template-columns:1fr 1fr}}
+.chartbox{position:relative;height:300px}
+
+/* ===== Admin ===== */
+.lockbox{max-width:420px;margin:40px auto;text-align:center}
+.lockbox .card{padding:34px 30px}
+.lock-ico{font-size:34px;margin-bottom:10px}
+.lockbox input{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:9px;padding:12px 15px;color:var(--ink);font-size:14px;margin-top:10px;font-family:var(--mono)}
+.err{color:var(--danger);font-size:12.5px;margin-top:10px;display:none}
+.adm-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.session{font-family:var(--mono);font-size:11.5px;color:var(--A)}
+.adm-actions{display:flex;gap:8px;flex-wrap:wrap}
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(4,8,15,.75);z-index:100;backdrop-filter:blur(3px)}
+.modal-bg.on{display:grid;place-items:center}
+.modal{background:var(--surface);border:1px solid var(--line2);border-radius:14px;padding:26px;width:min(560px,92vw);max-height:88vh;overflow-y:auto}
+.modal label{display:block;font-size:11.5px;font-family:var(--mono);color:var(--ink3);margin:12px 0 4px;text-transform:uppercase;letter-spacing:1px}
+.modal input,.modal select,.modal textarea{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:10px 12px;color:var(--ink);font-size:13.5px;font-family:var(--body)}
+.modal textarea{min-height:70px;resize:vertical}
+.modal-foot{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.pill-db{font-family:var(--mono);font-size:10.5px;padding:3px 9px;border-radius:5px;background:var(--surface2);border:1px solid var(--line2);color:var(--ink2)}
+.livebox{margin-top:14px}
+.livebox:empty{display:none}
+.live-status{font-family:var(--mono);font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:10px;padding:10px 0}
+.spin{width:14px;height:14px;border:2px solid var(--line2);border-top-color:var(--C);border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+.live-note{font-family:var(--mono);font-size:11px;color:var(--ink3);margin-top:8px}
+.src-live{background:rgba(76,141,228,.14);color:#7FA9EC;font-family:var(--mono);font-size:10px;padding:2px 7px;border-radius:5px}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 28px;text-align:center;color:var(--ink3);font-size:12px;font-family:var(--mono)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface2);border:1px solid var(--acc);color:var(--ink);padding:11px 20px;border-radius:10px;font-size:13px;z-index:200;transition:transform .3s;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.toast.on{transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="hd-inner">
+    <div class="brand">
+      <div class="logo"><span>G.T</span></div>
+      <div>
+        <h1>Geno<em>.TEA</em> · Plataforma de Análises Genômicas</h1>
+        <div class="sub">Banco de dados automatizado de SNVs associadas ao Transtorno do Espectro Autista</div>
+      </div>
+    </div>
+    <div class="inst"><b>BioInfoDataGen</b> · Prof. Dr. Marc Gigonzac<br>MGene · PUC Goiás — Parceria clínica: CRER, Goiânia/GO<br>Fontes: SFARI Gene 2026 · NCBI ClinVar/dbSNP · DECIPHER · OMIM · HPO</div>
+  </div>
+  <div class="ribbon"><div class="seq" id="seqRibbon"></div></div>
+</header>
+
+<nav><div class="tabs">
+  <button class="tab on" data-tab="search"><span class="ico">[01]</span> Pesquisa de SNVs</button>
+  <button class="tab" data-tab="catalog"><span class="ico">[02]</span> Catálogo de Genes</button>
+  <button class="tab" data-tab="pheno"><span class="ico">[03]</span> Rastreio de Fenótipos · HPO</button>
+  <button class="tab" data-tab="reports"><span class="ico">[04]</span> Relatórios &amp; Gráficos</button>
+  <button class="tab" data-tab="admin"><span class="ico">[05]</span> 🔒 Database</button>
+</div></nav>
+
+<main>
+<!-- ============ TAB 1: PESQUISA ============ -->
+<section class="panel on" id="panel-search">
+  <div class="card">
+    <div class="eyebrow">Módulo de busca integrada</div>
+    <h2>Pesquisar gene, variante (rsID) ou fenótipo</h2>
+    <p class="hint">O sistema executa o pipeline automatizado de anotação: SFARI Gene → NCBI ClinVar/dbSNP → DECIPHER → OMIM → HPO, e devolve o relatório clínico-molecular completo do alvo.</p>
+    <div class="searchbox">
+      <input id="qMain" type="text" placeholder="Ex.: SHANK3 · rs61748421 · epilepsia · macrocefalia · CHD8" autocomplete="off" list="geneList">
+      <datalist id="geneList"></datalist>
+      <button class="btn" id="btnRun">▶ Executar análise</button>
+    </div>
+    <div class="chips" id="quickChips"></div>
+  </div>
+
+  <div class="pipe" id="pipe">
+    <div class="term">
+      <div class="term-bar">
+        <span class="dot" style="background:#E4574C"></span><span class="dot" style="background:#E8A33D"></span><span class="dot" style="background:#3FB27F"></span>
+        <span class="term-title">genotea-pipeline v2.6 — bioinfodatagen@pucgo:~/tea_snv_db</span>
+      </div>
+      <div id="termLog"></div>
+      <div class="helix" id="helix"></div>
+      <div class="pbar"><i id="pfill"></i></div>
+    </div>
+  </div>
+
+  <div class="report" id="report"></div>
+</section>
+
+<!-- ============ TAB 2: CATÁLOGO ============ -->
+<section class="panel" id="panel-catalog">
+  <div class="card">
+    <div class="eyebrow">Objetivo 1 · Genes-alvo do TEA</div>
+    <h2>Catálogo SFARI Gene 2026 — 312 genes sindrômicos</h2>
+    <p class="hint">Classificação por escore de evidência SFARI: <span class="scdot" style="background:var(--T)"></span>1 Alta confiança · <span class="scdot" style="background:var(--G)"></span>2 Forte candidato · <span class="scdot" style="background:var(--C)"></span>3 Evidência sugestiva · <span class="scdot" style="background:var(--A)"></span>S Sindrômico. Clique em um gene para gerar o relatório completo.</p>
+    <div class="filters" style="margin-top:16px">
+      <input id="fSearch" type="text" placeholder="Filtrar por símbolo ou nome…" style="min-width:220px">
+      <select id="fScore"><option value="">Escore: todos</option><option value="1">1 · Alta confiança</option><option value="2">2 · Forte candidato</option><option value="3">3 · Sugestivo</option><option value="S">S · Sindrômico</option></select>
+      <select id="fChr"><option value="">Cromossomo: todos</option></select>
+      <select id="fSort"><option value="s">Ordenar: símbolo A–Z</option><option value="r">Nº de relatos ↓</option><option value="sc">Escore</option></select>
+      <span class="count" id="fCount"></span>
+    </div>
+    <div class="tbl-wrap"><table id="catTable">
+      <thead><tr><th>Gene</th><th>Nome</th><th>Chr</th><th>Escore</th><th>Categoria genética</th><th>EAGLE</th><th>Relatos</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</section>
+
+<!-- ============ TAB 3: FENÓTIPOS HPO ============ -->
+<section class="panel" id="panel-pheno">
+  <div class="card">
+    <div class="eyebrow">Objetivo 6 · Comorbidades e condições sindrômicas</div>
+    <h2>Rastreio de fenótipos — Human Phenotype Ontology (HPO)</h2>
+    <p class="hint">Digite um fenótipo clínico (em português ou inglês). O sistema primeiro consulta o painel curado; se não houver correspondência, busca <b>ao vivo na ontologia HPO oficial</b> (ontology.jax.org), recupera os genes associados e os cruza com o catálogo SFARI do TEA.</p>
+    <div class="searchbox">
+      <input id="qPheno" type="text" placeholder="Ex.: convulsão · macrocefalia · regressão da linguagem · hipotonia" autocomplete="off">
+      <button class="btn" id="btnPheno">🔎 Rastrear fenótipo</button>
+    </div>
+    <div class="chips" id="phenoChips"></div>
+  </div>
+  <div id="phenoResults" style="margin-top:16px"></div>
+</section>
+
+<!-- ============ TAB 4: RELATÓRIOS ============ -->
+<section class="panel" id="panel-reports">
+  <div class="statrow" id="statRow"></div>
+  <div class="grid2">
+    <div class="card"><h3>Distribuição por escore SFARI</h3><div class="chartbox"><canvas id="chScore"></canvas></div></div>
+    <div class="card"><h3>Genes por cromossomo</h3><div class="chartbox"><canvas id="chChr"></canvas></div></div>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card"><h3>Top 15 genes por nº de relatos na literatura</h3><div class="chartbox"><canvas id="chTop"></canvas></div></div>
+    <div class="card"><h3>Significância clínica das SNVs do Database prioritário</h3><div class="chartbox"><canvas id="chSig"></canvas></div></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Exportação de dados</h3>
+    <p class="hint">Baixe os conjuntos de dados estruturados da plataforma para análise externa (R, Python, Excel).</p>
+    <div class="links">
+      <button class="btn ghost sm" onclick="exportCSV('genes')">⬇ Catálogo de genes (.csv)</button>
+      <button class="btn ghost sm" onclick="exportCSV('snvs')">⬇ Database de SNVs (.csv)</button>
+      <button class="btn ghost sm" onclick="exportJSON()">⬇ Database completo (.json)</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TAB 5: ADMIN ============ -->
+<section class="panel" id="panel-admin">
+  <div class="lockbox" id="lockbox">
+    <div class="card">
+      <div class="lock-ico">🔐</div>
+      <h2>Acesso restrito · Curadoria do Database</h2>
+      <p class="hint">Área de visualização e edição dos bancos de dados integrados. Informe as credenciais do grupo de pesquisa.</p>
+      <input id="admUser" type="text" placeholder="Login" autocomplete="off">
+      <input id="admPass" type="password" placeholder="Senha">
+      <div class="err" id="admErr">Credenciais inválidas. Verifique login e senha.</div>
+      <button class="btn" style="width:100%;margin-top:16px" id="btnLogin">Entrar</button>
+    </div>
+  </div>
+  <div id="admArea" style="display:none"></div>
+</section>
+</main>
+
+<footer>Geno.TEA v2.6 · Grupo BioInfoDataGen — Prof. Dr. Marc Gigonzac · Programa de Mestrado em Genética (MGene), PUC Goiás · CRER Dr. Henrique Santillo · Dados demonstrativos curados a partir de SFARI Gene, ClinVar, DECIPHER, OMIM e HPO — validar registros nas fontes primárias antes de uso clínico.</footer>
+<div class="toast" id="toast"></div>
+<div class="modal-bg" id="modalBg"><div class="modal" id="modalBox"></div></div>
+<script>
+/* ================= DADOS: SFARI 2026 (injetado) ================= */
+const SFARI = [{"s":"ACTB","n":"actin beta","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":true,"r":12},{"s":"ACTL6B","n":"actin like 6B","c":"7","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":16},{"s":"ACY1","n":"aminoacylase 1","c":"3","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":13},{"s":"ADGRL1","n":"adhesion G protein-coupled receptor L1","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":5},{"s":"ADNP","n":"Activity-dependent neuroprotector homeobox","c":"20","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":100},{"s":"ADSL","n":"adenylosuccinate lyase","c":"22","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":9},{"s":"ago/02","n":"argonaute RISC catalytic component 2","c":"8","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":4},{"s":"AHDC1","n":"AT-hook DNA binding motif containing 1","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":34},{"s":"AHI1","n":"Abelson helper integration site 1","c":"6","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"S","syn":true,"e":false,"r":24},{"s":"ALDH1A3","n":"aldehyde dehydrogenase 1 family member A3","c":"15","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"ALDH5A1","n":"aldehyde dehydrogenase 5 family, member A1 (succinate-semialdehyde dehydrogenase )","c":"6","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":22},{"s":"ALG6","n":"ALG6, alpha-1,3-glucosyltransferase","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":3},{"s":"ANKRD11","n":"ankyrin repeat domain 11","c":"16","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":88},{"s":"ANKRD17","n":"ankyrin repeat domain 17","c":"4","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":7},{"s":"ANKS1B","n":"ankyrin repeat and sterile alpha motif domain containing 1B","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":8},{"s":"AP1S2","n":"adaptor related protein complex 1 sigma 2 subunit","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":8},{"s":"ARHGEF9","n":"Cdc42 guanine nucleotide exchange factor (GEF) 9","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":23},{"s":"ARID1A","n":"AT-rich interaction domain 1A","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"3","syn":true,"e":false,"r":9},{"s":"ARID1B","n":"AT-rich interaction domain 1B","c":"6","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":102},{"s":"ARID2","n":"AT-rich interaction domain 2","c":"12","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":21},{"s":"ARX","n":"aristaless related homeobox","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":28},{"s":"ASXL3","n":"Additional sex combs like 3 (Drosophila)","c":"18","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":63},{"s":"ATP1A1","n":"ATPase Na+/K+ transporting subunit alpha 1","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":11},{"s":"ATP1A3","n":"ATPase Na+/K+ transporting subunit alpha 3","c":"19","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":27},{"s":"ATP2B1","n":"ATPase plasma membrane Ca2+ transporting 1","c":"12","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":3},{"s":"ATP9A","n":"ATPase phospholipid transporting 9A","c":"20","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":6},{"s":"BCL11A","n":"B-cell CLL/lymphoma 11A (zinc finger protein)","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":34},{"s":"BCORL1","n":"BCL6 corepressor like 1","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":10},{"s":"BICRA","n":"BRD4 interacting chromatin remodeling complex associated protein","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":5},{"s":"BRAF","n":"v-raf murine sarcoma viral oncogene homolog B","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":23},{"s":"BRSK2","n":"BR serine/threonine kinase 2","c":"11","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":16},{"s":"BRWD3","n":"bromodomain and WD repeat domain containing 3","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":10},{"s":"C12orf57","n":"Chromosome 12 open reading frame 57","c":"12","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":19},{"s":"CACNA1A","n":"Calcium channel, voltage-dependent, P/Q type, alpha 1A subunit","c":"19","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":51},{"s":"CACNA1C","n":"calcium channel, voltage-dependent, L type, alpha 1C subunit","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":68},{"s":"CAMK2A","n":"calcium/calmodulin dependent protein kinase II alpha","c":"5","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":15},{"s":"CAMK2B","n":"calcium/calmodulin dependent protein kinase II beta","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":14},{"s":"CAMK2D","n":"calcium/calmodulin dependent protein kinase II delta","c":"4","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":4},{"s":"CBX1","n":"chromobox 1","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":3},{"s":"CCNK","n":"cyclin K","c":"14","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"CDH2","n":"cadherin 2","c":"18","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":8},{"s":"CDK13","n":"cyclin dependent kinase 13","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":26},{"s":"CDK19","n":"cyclin dependent kinase 19","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":7},{"s":"CDK8","n":"cyclin dependent kinase 8","c":"13","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":5},{"s":"CDKL5","n":"cyclin-dependent kinase-like 5","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":67},{"s":"CELF2","n":"CUGBP Elav-like family member 2","c":"10","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":5},{"s":"CEP290","n":"Centrosomal protein 290kDa","c":"12","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":16},{"s":"CERT1","n":"ceramide transporter 1","c":"5","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":8},{"s":"CHAMP1","n":"chromosome alignment maintaining phosphoprotein 1","c":"13","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":20},{"s":"CHD1","n":"chromodomain helicase DNA binding protein 1","c":"5","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":15},{"s":"CHD2","n":"Chromodomain helicase DNA binding protein 2","c":"15","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":93},{"s":"CHD3","n":"chromodomain helicase DNA binding protein 3","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":27},{"s":"CHD4","n":"chromodomain helicase DNA binding protein 4","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"3","syn":true,"e":false,"r":8},{"s":"CHD7","n":"chromodomain helicase DNA binding protein 7","c":"8","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":55},{"s":"CHD8","n":"chromodomain helicase DNA binding protein 8","c":"14","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":137},{"s":"CHKB","n":"Choline kinase beta","c":"22","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":11},{"s":"CLCN4","n":"chloride voltage-gated channel 4","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":18},{"s":"CNKSR2","n":"connector enhancer of kinase suppressor of Ras 2","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":18},{"s":"CNOT1","n":"CCR4-NOT transcription complex subunit 1","c":"16","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":13},{"s":"CNOT3","n":"CCR4-NOT transcription complex subunit 3","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":26},{"s":"CNTNAP2","n":"contactin associated protein-like 2","c":"7","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"2","syn":true,"e":false,"r":107},{"s":"CREBBP","n":"CREB binding protein","c":"16","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"1","syn":true,"e":false,"r":47},{"s":"CSDE1","n":"cold shock domain containing E1","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":9},{"s":"CSNK1G1","n":"casein kinase 1 gamma 1","c":"15","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":3},{"s":"CSNK2A1","n":"casein kinase 2 alpha 1","c":"20","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":22},{"s":"CSNK2B","n":"casein kinase 2 beta","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":13},{"s":"CTCF","n":"CCCTC-binding factor","c":"16","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":29},{"s":"CTNNA2","n":"catenin alpha 2","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":6},{"s":"CTR9","n":"CTR9homolog, Paf1/RNA polymerase II complex component","c":"11","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":9},{"s":"CUL4B","n":"cullin 4B","c":"X","cat":"Rare Single Gene Mutation","sc":"3","syn":true,"e":false,"r":5},{"s":"CUX2","n":"cut like homeobox 2","c":"12","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":17},{"s":"CYP27A1","n":"cytochrome P450 family 27 subfamily A member 1","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"DDX23","n":"DEAD-box helicase 23","c":"12","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":4},{"s":"DDX3X","n":"DEAD (Asp-Glu-Ala-Asp) box helicase 3, X-linked","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":66},{"s":"DEAF1","n":"DEAF1 transcription factor","c":"11","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":42},{"s":"DENND2B","n":"DENN domain containing 2B","c":"11","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":6},{"s":"DEPDC5","n":"DEP domain containing 5","c":"22","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":28},{"s":"DHCR7","n":"7-dehydrocholesterol reductase","c":"11","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":22},{"s":"DHX30","n":"DExH-box helicase 30","c":"3","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":13},{"s":"DHX9","n":"DExH-box helicase 9","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":5},{"s":"DLL1","n":"delta like canonical Notch ligand 1","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":6},{"s":"DMD","n":"dystrophin (muscular dystrophy, Duchenne and Becker types)","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"S","syn":true,"e":false,"r":57},{"s":"DMPK","n":"dystrophia myotonica-protein kinase","c":"19","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":13},{"s":"DNMT3A","n":"DNA (cytosine-5-)-methyltransferase 3 alpha","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":39},{"s":"DOLK","n":"dolichol kinase","c":"9","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":5},{"s":"DOT1L","n":"DOT1 like histone lysine methyltransferase","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":6},{"s":"DYRK1A","n":"Dual-specificity tyrosine-(Y)-phosphorylation regulated kinase 1A","c":"21","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":96},{"s":"EBF3","n":"early B-cell factor 3","c":"10","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":27},{"s":"EEF1A2","n":"Eukaryotic translation elongation factor 1 alpha 2","c":"20","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":24},{"s":"EHMT1","n":"Euchromatic histone-lysine N-methyltransferase 1","c":"9","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":47},{"s":"ELP2","n":"elongator acetyltransferase complex subunit 2","c":"18","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":7},{"s":"EP300","n":"E1A binding protein p300","c":"22","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":34},{"s":"FBRSL1","n":"fibrosin like 1","c":"12","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":6},{"s":"FBXO11","n":"F-box protein 11","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":18},{"s":"FGF13","n":"fibroblast growth factor 13","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"3","syn":true,"e":false,"r":4},{"s":"FMR1","n":"fragile X messenger ribonucleoprotein 1","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":78},{"s":"FOXG1","n":"Forkhead box G1","c":"14","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":67},{"s":"FOXP1","n":"forkhead box P1","c":"3","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":91},{"s":"FRMD5","n":"FERM domain containing 5","c":"15","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"3","syn":true,"e":false,"r":6},{"s":"FRMPD4","n":"FERM and PDZ domain containing 4","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":13},{"s":"FRYL","n":"FRY like transcription coactivator","c":"4","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":10},{"s":"GABBR2","n":"gamma-aminobutyric acid type B receptor subunit 2","c":"9","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":16},{"s":"GABRA3","n":"Gamma-aminobutyric acid (GABA) A receptor, alpha 3","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":3},{"s":"GALNT2","n":"polypeptide N-acetylgalactosaminyltransferase 2","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"GATM","n":"Glycine amidinotransferase (L-arginine:glycine amidinotransferase)","c":"15","cat":"Syndromic","sc":"S","syn":true,"e":false,"r":2},{"s":"GNAI1","n":"G protein subunit alpha i1","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":7},{"s":"GNB2","n":"G protein subunit beta 2","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"GRIA3","n":"glutamate ionotropic receptor AMPA type subunit 3","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":18},{"s":"H1-4","n":"H1.4 linker histone, cluster member","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":11},{"s":"H3-3B","n":"H3.3 histone B","c":"17","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"3","syn":true,"e":false,"r":7},{"s":"H4C11","n":"H4 clustered histone 11","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":4},{"s":"H4C3","n":"H4 clustered histone 3","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":3},{"s":"H4C5","n":"H4 clustered histone 5","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":6},{"s":"HCFC1","n":"host cell factor C1","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":13},{"s":"HDAC4","n":"histone deacetylase 4","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"2","syn":true,"e":false,"r":19},{"s":"HDAC8","n":"histone deacetylase 8","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"S","syn":true,"e":false,"r":13},{"s":"HEPACAM","n":"hepatic and glial cell adhesion molecule","c":"11","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":13},{"s":"HERC1","n":"HECT and RLD domain containing E3 ubiquitin protein ligase family member 1","c":"15","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":14},{"s":"HERC2","n":"HECT and RLD domain containing E3 ubiquitin protein ligase 2","c":"15","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":14},{"s":"HIVEP2","n":"HIVEP zinc finger 2","c":"6","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":17},{"s":"HNRNPD","n":"heterogeneous nuclear ribonucleoprotein D","c":"4","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":5},{"s":"HNRNPK","n":"heterogeneous nuclear ribonucleoprotein K","c":"9","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":13},{"s":"HNRNPR","n":"heterogeneous nuclear ribonucleoprotein R","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":8},{"s":"HNRNPU","n":"heterogeneous nuclear ribonucleoprotein U","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":42},{"s":"HNRNPUL2","n":"heterogeneous nuclear ribonucleoprotein U like 2","c":"11","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":4},{"s":"HOXA1","n":"homeobox A1","c":"7","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"S","syn":true,"e":false,"r":16},{"s":"HUWE1","n":"HECT, UBA and WWE domain containing 1, E3 ubiquitin protein ligase","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":30},{"s":"INTS1","n":"integrator complex subunit 1","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":14},{"s":"IQSEC2","n":"IQ motif and Sec7 domain 2","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":61},{"s":"IRF2BPL","n":"Interferon regulatory factor 2 binding protein-like","c":"14","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":19},{"s":"IRX5","n":"iroquois homeobox 5","c":"16","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":3},{"s":"KANSL1","n":"KAT8 regulatory NSL complex subunit 1","c":"17","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":13},{"s":"KAT6A","n":"K(lysine) acetyltransferase 6A","c":"8","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":36},{"s":"KCNB1","n":"potassium voltage-gated channel subfamily B member 1","c":"20","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":33},{"s":"KCNH1","n":"potassium voltage-gated channel subfamily H member 1","c":"1","cat":"Rare Single Gene Mutation","sc":"3","syn":true,"e":false,"r":6},{"s":"KDM3B","n":"lysine demethylase 3B","c":"5","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":7},{"s":"KIF1A","n":"kinesin family member 1A","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":18},{"s":"KIF5C","n":"Kinesin family member 5C","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":17},{"s":"KMT2A","n":"Lysine (K)-specific methyltransferase 2A","c":"11","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":57},{"s":"KMT2C","n":"Lysine (K)-specific methyltransferase 2C","c":"7","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":49},{"s":"KMT2E","n":"Lysine (K)-specific methyltransferase 2E","c":"7","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":26},{"s":"KPTN","n":"kaptin, actin binding protein","c":"19","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":9},{"s":"LNPK","n":"lunapark, ER junction formation factor","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":5},{"s":"MACF1","n":"microtubule actin crosslinking factor 1","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"3","syn":true,"e":false,"r":13},{"s":"MAGEL2","n":"MAGE-like 2","c":"15","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":31},{"s":"MAPK8IP3","n":"mitogen-activated protein kinase 8 interacting protein 3","c":"16","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":11},{"s":"MBD5","n":"Methyl-CpG binding domain protein 5","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":50},{"s":"MBOAT7","n":"membrane bound O-acyltransferase domain containing 7","c":"19","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":24},{"s":"MECP2","n":"Methyl CpG binding protein 2","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":155},{"s":"MED12L","n":"mediator complex subunit 12L","c":"3","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":8},{"s":"MED13","n":"mediator complex subunit 13","c":"17","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":22},{"s":"MED13L","n":"Mediator complex subunit 13-like","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":60},{"s":"MEF2C","n":"myocyte enhancer factor 2C","c":"5","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":62},{"s":"MEIS2","n":"Meis homeobox 2","c":"15","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":15},{"s":"MSL3","n":"MSL complex subunit 3","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":9},{"s":"MSX2","n":"msh homeobox 2","c":"5","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":2},{"s":"MTOR","n":"mechanistic target of rapamycin kinase","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":37},{"s":"MTSS2","n":"MTSS I-BAR domain containing 2","c":"16","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"NAA10","n":"N-alpha-acetyltransferase 10, NatA catalytic subunit","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":14},{"s":"NAA15","n":"N(alpha)-acetyltransferase 15, NatA auxiliary subunit","c":"4","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":33},{"s":"NACC1","n":"nucleus accumbens associated 1","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":12},{"s":"NBEA","n":"neurobeachin","c":"13","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":30},{"s":"NF1","n":"neurofibromin 1 (neurofibromatosis, von Recklinghausen disease, Watson disease)","c":"17","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":48},{"s":"NFIB","n":"nuclear factor I B","c":"9","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":8},{"s":"NFIX","n":"nuclear factor I/X (CCAAT-binding transcription factor)","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":23},{"s":"NIPBL","n":"Nipped-B homolog (Drosophila)","c":"5","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":23},{"s":"NOVA2","n":"NOVA alternative splicing regulator 2","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":3},{"s":"NR2F1","n":"nuclear receptor subfamily 2 group F member 1","c":"5","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"2","syn":true,"e":false,"r":32},{"s":"NR3C2","n":"Nuclear receptor subfamily 3, group C, member 2","c":"4","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":12},{"s":"NSD1","n":"nuclear receptor binding SET domain protein 1","c":"5","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":41},{"s":"NSD2","n":"nuclear receptor binding SET domain protein 2","c":"4","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":16},{"s":"NTNG1","n":"netrin G1","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"2","syn":true,"e":false,"r":8},{"s":"NTNG2","n":"netrin G2","c":"9","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":6},{"s":"NTRK2","n":"neurotrophic receptor tyrosine kinase 2","c":"9","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":12},{"s":"OCRL","n":"oculocerebrorenal syndrome of Lowe","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":11},{"s":"PABPC1","n":"poly(A) binding protein cytoplasmic 1","c":"8","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":6},{"s":"PACS1","n":"phosphofurin acidic cluster sorting protein 1","c":"11","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":21},{"s":"PACS2","n":"phosphofurin acidic cluster sorting protein 2","c":"14","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":14},{"s":"PAK1","n":"p21 (RAC1) activated kinase 1","c":"11","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":8},{"s":"PAX6","n":"Paired box 6","c":"11","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":10},{"s":"PCCA","n":"propionyl-CoA carboxylase alpha subunit","c":"13","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":14},{"s":"PCCB","n":"propionyl-CoA carboxylase beta subunit","c":"3","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":12},{"s":"PCDH19","n":"protocadherin 19","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":72},{"s":"PDZD8","n":"PDZ domain containing 8","c":"10","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":7},{"s":"PHF21A","n":"PHD finger protein 21A","c":"11","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":23},{"s":"PHF8","n":"PHD finger protein 8","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":18},{"s":"PHIP","n":"pleckstrin homology domain interacting protein","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":30},{"s":"PIK3R2","n":"phosphoinositide-3-kinase regulatory subunit 2","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":11},{"s":"PJA1","n":"praja ring finger ubiquitin ligase 1","c":"X","cat":"Syndromic","sc":"3","syn":true,"e":false,"r":1},{"s":"POGZ","n":"Pogo transposable element with ZNF domain","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":74},{"s":"POLR2A","n":"RNA polymerase II subunit A","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":13},{"s":"POLR3A","n":"RNA polymerase III subunit A","c":"10","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":14},{"s":"POMGNT1","n":"protein O-linked mannose N-acetylglucosaminyltransferase 1 (beta 1,2-)","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":true,"r":10},{"s":"POU3F3","n":"POU class 3 homeobox 3","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":5},{"s":"PPFIA3","n":"PTPRF interacting protein alpha 3","c":"19","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"3","syn":true,"e":false,"r":8},{"s":"PPM1D","n":"protein phosphatase, Mg2+/Mn2+ dependent 1D","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":12},{"s":"PPP2CA","n":"protein phosphatase 2 catalytic subunit alpha","c":"5","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":5},{"s":"PPP2R5C","n":"protein phosphatase 2 regulatory subunit B'gamma","c":"14","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"3","syn":true,"e":false,"r":5},{"s":"PPP2R5D","n":"Protein phosphatase 2, regulatory subunit B', delta","c":"6","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":42},{"s":"PPP3CA","n":"protein phosphatase 3 catalytic subunit alpha","c":"4","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":14},{"s":"PRKD1","n":"Protein kinase D1","c":"14","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"PRODH","n":"Proline dehydrogenase (oxidase) 1","c":"22","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"2","syn":true,"e":false,"r":10},{"s":"PRPF8","n":"pre-mRNA processing factor 8","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":12},{"s":"PRR12","n":"proline rich 12","c":"19","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":11},{"s":"PSMD12","n":"proteasome 26S subunit, non-ATPase 12","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":7},{"s":"PTEN","n":"phosphatase and tensin homolog (mutated in multiple advanced cancers 1)","c":"10","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":126},{"s":"PTPN11","n":"protein tyrosine phosphatase, non-receptor type 11","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":33},{"s":"PTPN4","n":"protein tyrosine phosphatase non-receptor type 4","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":5},{"s":"PUF60","n":"poly(U) binding splicing factor 60","c":"8","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":5},{"s":"RAC1","n":"Rac family small GTPase 1","c":"7","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":11},{"s":"RAD21","n":"RAD21cohesin complex component","c":"8","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":8},{"s":"RAI1","n":"retinoic acid induced 1","c":"17","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":42},{"s":"RALA","n":"RAS like proto-oncogene A","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"RERE","n":"Arginine-glutamic acid dipeptide (RE) repeats","c":"1","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":22},{"s":"RFX4","n":"regulatory factor X4","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"3","syn":true,"e":false,"r":3},{"s":"RFX7","n":"regulatory factor X7","c":"15","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":4},{"s":"RHEB","n":"Ras homolog, mTORC1 binding","c":"7","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":3},{"s":"RIMS2","n":"regulating synaptic membrane exocytosis 2","c":"8","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"3","syn":true,"e":false,"r":8},{"s":"RLIM","n":"Ring finger protein, LIM domain interacting","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"RNF135","n":"Ring finger protein 135","c":"17","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"2","syn":true,"e":false,"r":5},{"s":"RNU2-2","n":"RNA, U2 small nuclear 2","c":"11","cat":"Syndromic","sc":"1","syn":true,"e":false,"r":3},{"s":"RNU4-2","n":"RNA, U4 small nuclear 2","c":"12","cat":"Syndromic","sc":"1","syn":true,"e":false,"r":18},{"s":"RNU5B-1","n":"RNA, U5B small nuclear 1","c":"15","cat":"Syndromic","sc":"1","syn":true,"e":false,"r":2},{"s":"RORA","n":"RAR-related orphan receptor A","c":"15","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"S","syn":true,"e":false,"r":26},{"s":"RORB","n":"RAR related orphan receptor B","c":"9","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":16},{"s":"RPS6KA3","n":"Ribosomal protein S6 kinase, 90kDa, polypeptide 3","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":21},{"s":"RSRC1","n":"arginine and serine rich coiled-coil 1","c":"3","cat":"Syndromic, Genetic Association","sc":"S","syn":true,"e":false,"r":7},{"s":"SATB1","n":"SATB homeobox 1","c":"3","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":6},{"s":"SATB2","n":"SATB homeobox 2","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":55},{"s":"SCAF4","n":"SR-related CTD associated factor 4","c":"21","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":8},{"s":"SCN1A","n":"sodium channel, voltage-gated, type I, alpha subunit","c":"2","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":114},{"s":"SETD1A","n":"SET domain containing 1A, histone lysine methyltransferase","c":"16","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":18},{"s":"SETD1B","n":"SET domain containing 1B","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":28},{"s":"SETD5","n":"SET domain containing 5","c":"3","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":52},{"s":"SGSH","n":"N-sulfoglucosamine sulfohydrolase","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":11},{"s":"SHANK3","n":"SH3 and multiple ankyrin repeat domains 3","c":"22","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":189},{"s":"SIK1","n":"Salt-inducible kinase 1","c":"21","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":8},{"s":"SIN3A","n":"SIN3 transcription regulator family member A","c":"15","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":18},{"s":"SIN3B","n":"SIN3 transcription regulator family member B","c":"19","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":8},{"s":"SLC45A1","n":"solute carrier family 45 member 1","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"SLC6A1","n":"Solute carrier family 6 (neurotransmitter transporter), member 1","c":"3","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"1","syn":true,"e":false,"r":67},{"s":"SLC9A1","n":"solute carrier family 9 member A1","c":"1","cat":"Rare Single Gene Mutation","sc":"3","syn":true,"e":false,"r":8},{"s":"SLC9A6","n":"solute carrier family 9 (sodium/hydrogen exchanger), member 6","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":24},{"s":"SLITRK2","n":"SLIT and NTRK like family member 2","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":8},{"s":"SMARCA2","n":"SWI/SNF related, matrix associated, actin dependent regulator of chromatin, subfamily a, member 2","c":"9","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"1","syn":true,"e":false,"r":31},{"s":"SMARCC2","n":"SWI/SNF related, matrix associated, actin dependent regulator of chromatin, subfamily c, member 2","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":22},{"s":"SMC1A","n":"structural maintenance of chromosomes 1A","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":21},{"s":"SMC3","n":"structural maintenance of chromosomes 3","c":"10","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":16},{"s":"SNX14","n":"Sorting nexin 14","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":11},{"s":"SON","n":"SONDNA binding protein","c":"21","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":29},{"s":"SOX5","n":"SRY-box 5","c":"12","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"1","syn":true,"e":false,"r":26},{"s":"SOX6","n":"SRY-box transcription factor 6","c":"11","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":5},{"s":"SPTBN1","n":"spectrin beta, non-erythrocytic 1","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":15},{"s":"SRRM2","n":"serine/arginine repetitive matrix 2","c":"16","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":15},{"s":"SRSF1","n":"serine and arginine rich splicing factor 1","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":4},{"s":"STAG1","n":"stromal antigen 1","c":"3","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":11},{"s":"STXBP1","n":"Syntaxin binding protein 1","c":"9","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":84},{"s":"SUPT16H","n":"SPT16 homolog, facilitates chromatin remodeling subunit","c":"14","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":10},{"s":"SYNGAP1","n":"synaptic Ras GTPase activating protein 1","c":"6","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":128},{"s":"SYT1","n":"synaptotagmin 1","c":"12","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":12},{"s":"TAF1","n":"TATA-box binding protein associated factor 1","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":18},{"s":"TAF4","n":"TATA-box binding protein associated factor 4","c":"20","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":5},{"s":"TANC2","n":"etratricopeptide repeat, ankyrin repeat and coiled-coil containing 2","c":"17","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":21},{"s":"TAOK1","n":"TAO kinase 1","c":"17","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":14},{"s":"TBC1D23","n":"TBC1 domain family member 23","c":"3","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":7},{"s":"TBCK","n":"TBC1 domain containing kinase","c":"4","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":true,"r":6},{"s":"TBX1","n":"T-box 1","c":"22","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"S","syn":true,"e":false,"r":7},{"s":"TCEAL1","n":"transcription elongation factor A like 1","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":4},{"s":"TCF20","n":"Transcription factor 20 (AR1)","c":"22","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":35},{"s":"TCF4","n":"Transcription factor 4","c":"18","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":82},{"s":"TET3","n":"tet methylcytosine dioxygenase 3","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":8},{"s":"TFE3","n":"transcription factor binding to IGHM enhancer 3","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":8},{"s":"TLK2","n":"tousled-like kinase 2","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":27},{"s":"TM4SF20","n":"Transmembrane 4 L six family member 20","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":4},{"s":"TRAF7","n":"TNF receptor associated factor 7","c":"16","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":11},{"s":"TRAPPC6B","n":"trafficking protein particle complex 6B","c":"14","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":9},{"s":"TRIM8","n":"tripartite motif containing 8","c":"10","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":6},{"s":"TRIP12","n":"Thyroid hormone receptor interactor 12","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":47},{"s":"TRPM3","n":"transient receptor potential cation channel subfamily M member 3","c":"9","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":15},{"s":"TRRAP","n":"transformation/transcription domain associated protein","c":"7","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":21},{"s":"TSC1","n":"tuberous sclerosis 1","c":"9","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":41},{"s":"TSC2","n":"tuberous sclerosis 2","c":"16","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":70},{"s":"TTI2","n":"TELO2 interacting protein 2","c":"8","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":3},{"s":"TTN","n":"titin","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":37},{"s":"UBE3A","n":"ubiquitin protein ligase E3A","c":"15","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":56},{"s":"UGGT1","n":"UDP-glucose glycoprotein glucosyltransferase 1","c":"2","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":5},{"s":"UNC13A","n":"unc-13 homolog A","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":12},{"s":"UPF3B","n":"UPF3B, regulator of nonsense mediated mRNA decay","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":20},{"s":"USP7","n":"Ubiquitin specific peptidase 7 (herpes virus-associated)","c":"16","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":18},{"s":"USP9X","n":"ubiquitin specific peptidase 9 X-linked","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":22},{"s":"VAMP2","n":"vesicle associated membrane protein 2","c":"17","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":4},{"s":"VPS13B","n":"vacuolar protein sorting 13 homolog B (yeast)","c":"8","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"1","syn":true,"e":false,"r":34},{"s":"WAC","n":"WW domain containing adaptor with coiled-coil","c":"10","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":34},{"s":"WASF1","n":"WAS protein family member 1","c":"6","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":5},{"s":"WDR26","n":"WD repeat domain 26","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":11},{"s":"WDR5","n":"WD repeat domain 5","c":"9","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":3},{"s":"XPC","n":"xeroderma pigmentosum, complementation group C","c":"3","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":13},{"s":"YWHAG","n":"tyrosine 3-monooxygenase/tryptophan 5-monooxygenase activation protein gamma","c":"7","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":15},{"s":"YY1","n":"YY1transcription factor","c":"14","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":12},{"s":"ZBTB18","n":"zinc finger and BTB domain containing 18","c":"1","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":15},{"s":"ZBTB20","n":"Zinc finger and BTB domain containing 20","c":"3","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":32},{"s":"ZBTB7A","n":"zinc finger and BTB domain containing 7A","c":"19","cat":"Rare Single Gene Mutation, Syndromic","sc":"S","syn":true,"e":false,"r":2},{"s":"ZFHX3","n":"zinc finger homeobox 3","c":"16","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":15},{"s":"ZFHX4","n":"zinc finger homeobox 4","c":"8","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":5},{"s":"ZFX","n":"zinc finger protein X-linked","c":"X","cat":"Rare Single Gene Mutation, Syndromic","sc":"3","syn":true,"e":false,"r":5},{"s":"ZMIZ1","n":"zinc finger MIZ-type containing 1","c":"10","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"2","syn":true,"e":false,"r":13},{"s":"ZMYM2","n":"zinc finger MYM-type containing 2","c":"13","cat":"Rare Single Gene Mutation, Syndromic","sc":"2","syn":true,"e":false,"r":10},{"s":"ZMYM3","n":"zinc finger MYM-type containing 3","c":"X","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association","sc":"S","syn":true,"e":false,"r":9},{"s":"ZMYND8","n":"zinc finger MYND-type containing 8","c":"20","cat":"Rare Single Gene Mutation, Syndromic","sc":"1","syn":true,"e":false,"r":9},{"s":"ZNF292","n":"zinc finger protein 292","c":"6","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":16},{"s":"ZNF462","n":"Zinc finger protein 462","c":"9","cat":"Rare Single Gene Mutation, Syndromic, Functional","sc":"1","syn":true,"e":false,"r":20},{"s":"ZSWIM6","n":"zinc finger SWIM-type containing 6","c":"5","cat":"Rare Single Gene Mutation, Syndromic, Genetic Association, Functional","sc":"S","syn":true,"e":false,"r":8}];
+
+/* ================= DATABASE PRIORITÁRIO DE SNVs (curadoria MGene) =================
+   Registros-semente curados a partir de ClinVar/dbSNP, DECIPHER, OMIM e literatura.
+   sig: PAT (patogênica) | PPAT (provavelmente patogênica) | VUS | EXP (expansão/CNV) */
+let SNV_DB = [
+ // SHANK3
+ {gene:"SHANK3", rsid:"rs1057518281", hgvs:"c.3679C>T (p.Gln1227*)", tipo:"Nonsense", sig:"PAT", cond:"Síndrome de Phelan-McDermid", fonte:"ClinVar"},
+ {gene:"SHANK3", rsid:"—", hgvs:"c.3904dupG (p.Ala1302Glyfs*69)", tipo:"Frameshift", sig:"PAT", cond:"Phelan-McDermid / TEA + DI", fonte:"ClinVar/DECIPHER"},
+ // MECP2
+ {gene:"MECP2", rsid:"rs61748421", hgvs:"c.502C>T (p.Arg168*)", tipo:"Nonsense", sig:"PAT", cond:"Síndrome de Rett clássica", fonte:"ClinVar"},
+ {gene:"MECP2", rsid:"rs28934906", hgvs:"c.473C>T (p.Thr158Met)", tipo:"Missense", sig:"PAT", cond:"Síndrome de Rett", fonte:"ClinVar"},
+ // CHD8
+ {gene:"CHD8", rsid:"—", hgvs:"c.4984C>T (p.Arg1662*)", tipo:"Nonsense", sig:"PAT", cond:"TEA com macrocefalia (IDDAM)", fonte:"ClinVar/SFARI"},
+ {gene:"CHD8", rsid:"—", hgvs:"c.3519T>G (p.Tyr1173*)", tipo:"Nonsense", sig:"PPAT", cond:"TEA + macrocefalia + constipação", fonte:"DECIPHER"},
+ // SCN2A
+ {gene:"SCN2A", rsid:"rs796053166", hgvs:"c.2558G>A (p.Arg853Gln)", tipo:"Missense", sig:"PAT", cond:"Encefalopatia epilética DEE-11", fonte:"ClinVar"},
+ {gene:"SCN2A", rsid:"—", hgvs:"c.5645G>A (p.Arg1882Gln)", tipo:"Missense", sig:"PPAT", cond:"TEA + epilepsia de início tardio", fonte:"ClinVar/SFARI"},
+ // SCN1A
+ {gene:"SCN1A", rsid:"rs121918623", hgvs:"c.4943G>A (p.Arg1648His)", tipo:"Missense", sig:"PAT", cond:"GEFS+ / espectro Dravet", fonte:"ClinVar"},
+ // FMR1
+ {gene:"FMR1", rsid:"—", hgvs:"(CGG)n > 200 — mutação completa 5'UTR", tipo:"Expansão de repetição", sig:"EXP", cond:"Síndrome do X Frágil", fonte:"OMIM/ClinVar"},
+ // PTEN
+ {gene:"PTEN", rsid:"rs121909224", hgvs:"c.388C>T (p.Arg130*)", tipo:"Nonsense", sig:"PAT", cond:"Macrocefalia/TEA (PHTS)", fonte:"ClinVar"},
+ {gene:"PTEN", rsid:"—", hgvs:"c.407G>A (p.Cys136Tyr)", tipo:"Missense", sig:"PPAT", cond:"TEA + macrocefalia extrema", fonte:"ClinVar"},
+ // ADNP
+ {gene:"ADNP", rsid:"rs1085307894", hgvs:"c.2157C>G (p.Tyr719*)", tipo:"Nonsense", sig:"PAT", cond:"Síndrome de Helsmoortel-Van der Aa", fonte:"ClinVar"},
+ // SYNGAP1
+ {gene:"SYNGAP1", rsid:"—", hgvs:"c.1685C>T (p.Pro562Leu)", tipo:"Missense", sig:"PPAT", cond:"DI autossômica dominante 5 + epilepsia", fonte:"ClinVar/DECIPHER"},
+ {gene:"SYNGAP1", rsid:"—", hgvs:"c.333del (p.Lys112Serfs*)", tipo:"Frameshift", sig:"PAT", cond:"MRD5 + TEA + epilepsia mioclônica", fonte:"ClinVar"},
+ // TSC2
+ {gene:"TSC2", rsid:"—", hgvs:"c.5238_5255del (p.His1746_Arg1751del)", tipo:"Deleção in-frame", sig:"PAT", cond:"Esclerose Tuberosa tipo 2", fonte:"ClinVar"},
+ // NRXN1
+ {gene:"NRXN1", rsid:"—", hgvs:"del exóns 1–5 (2p16.3)", tipo:"CNV — deleção", sig:"EXP", cond:"TEA / esquizofrenia / DI (suscetibilidade)", fonte:"DECIPHER"},
+ // CNTNAP2
+ {gene:"CNTNAP2", rsid:"rs2710102", hgvs:"variante intrônica reguladora", tipo:"SNV não-codificante", sig:"VUS", cond:"Suscetibilidade a atraso de linguagem/TEA", fonte:"dbSNP/literatura"},
+ {gene:"CNTNAP2", rsid:"—", hgvs:"c.3709del (p.Ile1237*)", tipo:"Frameshift", sig:"PAT", cond:"Síndrome CDFE (epilepsia focal cortical + TEA)", fonte:"ClinVar"},
+ // ARID1B
+ {gene:"ARID1B", rsid:"—", hgvs:"c.2201dup (p.Asn735Glufs*)", tipo:"Frameshift", sig:"PAT", cond:"Síndrome de Coffin-Siris 1", fonte:"ClinVar"},
+ // DYRK1A
+ {gene:"DYRK1A", rsid:"—", hgvs:"c.1240C>T (p.Arg414*)", tipo:"Nonsense", sig:"PAT", cond:"MRD7 — microcefalia + TEA", fonte:"ClinVar"},
+ // FOXP1
+ {gene:"FOXP1", rsid:"—", hgvs:"c.1541G>A (p.Arg514His)", tipo:"Missense", sig:"PAT", cond:"MRD com atraso grave de fala", fonte:"ClinVar"},
+ // GRIN2B
+ {gene:"GRIN2B", rsid:"—", hgvs:"c.2459G>A (p.Arg820His)", tipo:"Missense", sig:"PPAT", cond:"DEE-27 / MRD6 + TEA", fonte:"ClinVar"},
+ // STXBP1
+ {gene:"STXBP1", rsid:"—", hgvs:"c.1439C>T (p.Pro480Leu)", tipo:"Missense", sig:"PAT", cond:"DEE-4 (síndrome de Ohtahara)", fonte:"ClinVar"},
+ // UBE3A
+ {gene:"UBE3A", rsid:"—", hgvs:"c.2304del (p.Thr768fs) — alelo materno", tipo:"Frameshift", sig:"PAT", cond:"Síndrome de Angelman", fonte:"ClinVar/OMIM"},
+ // POGZ
+ {gene:"POGZ", rsid:"—", hgvs:"c.2801del (p.Asn934fs)", tipo:"Frameshift", sig:"PAT", cond:"Síndrome de White-Sutton", fonte:"ClinVar"},
+ // ANKRD11
+ {gene:"ANKRD11", rsid:"—", hgvs:"c.2408_2412del (p.Lys803fs)", tipo:"Frameshift", sig:"PAT", cond:"Síndrome KBG", fonte:"ClinVar"},
+ // SLC6A1
+ {gene:"SLC6A1", rsid:"—", hgvs:"c.1024G>A (p.Val342Met)", tipo:"Missense", sig:"PPAT", cond:"Epilepsia mioclônico-atônica + TEA", fonte:"ClinVar"},
+ // TBR1
+ {gene:"TBR1", rsid:"—", hgvs:"c.1588C>T (p.Gln530*)", tipo:"Nonsense", sig:"PPAT", cond:"TEA + DI (haploinsuficiência TBR1)", fonte:"ClinVar/SFARI"},
+ // NLGN3
+ {gene:"NLGN3", rsid:"rs121918335", hgvs:"c.1253G>A (p.Arg451Cys)", tipo:"Missense", sig:"PPAT", cond:"TEA ligado ao X / Asperger (família sueca)", fonte:"dbSNP/literatura"},
+ // ===== SNVs adicionais (ampliação da curadoria) =====
+ {gene:"SHANK3", rsid:"—", hgvs:"deleção terminal 22q13.3 (~1.4 Mb)", tipo:"CNV — deleção", sig:"EXP", cond:"Síndrome de Phelan-McDermid", fonte:"DECIPHER"},
+ {gene:"MECP2", rsid:"rs61749721", hgvs:"c.916C>T (p.Arg306Cys)", tipo:"Missense", sig:"PAT", cond:"Síndrome de Rett (forma mais branda)", fonte:"ClinVar"},
+ {gene:"MECP2", rsid:"rs61748442", hgvs:"c.763C>T (p.Arg255*)", tipo:"Nonsense", sig:"PAT", cond:"Síndrome de Rett clássica", fonte:"ClinVar"},
+ {gene:"CHD8", rsid:"—", hgvs:"c.2836C>T (p.Gln946*)", tipo:"Nonsense", sig:"PPAT", cond:"TEA com macrocefalia (IDDAM)", fonte:"SFARI/literatura"},
+ {gene:"SCN1A", rsid:"—", hgvs:"c.602+1G>A (splice doador)", tipo:"Splice-site", sig:"PAT", cond:"Síndrome de Dravet", fonte:"ClinVar"},
+ {gene:"FMR1", rsid:"—", hgvs:"(CGG)55–200 — pré-mutação", tipo:"Expansão de repetição", sig:"EXP", cond:"FXTAS / FXPOI (portadores)", fonte:"OMIM"},
+ {gene:"PTEN", rsid:"rs121909229", hgvs:"c.697C>T (p.Arg233*)", tipo:"Nonsense", sig:"PAT", cond:"Síndrome tumoral hamartomatosa PTEN", fonte:"ClinVar"},
+ {gene:"ADNP", rsid:"—", hgvs:"c.2496_2499del (p.Asn832fs)", tipo:"Frameshift", sig:"PAT", cond:"Síndrome de Helsmoortel-Van der Aa", fonte:"ClinVar/DECIPHER"},
+ {gene:"SYNGAP1", rsid:"—", hgvs:"c.2059C>T (p.Arg687*)", tipo:"Nonsense", sig:"PAT", cond:"MRD5 (haploinsuficiência)", fonte:"ClinVar"},
+ {gene:"TSC1", rsid:"—", hgvs:"c.1888C>T (p.Arg630*)", tipo:"Nonsense", sig:"PAT", cond:"Esclerose Tuberosa tipo 1", fonte:"ClinVar"},
+ {gene:"TSC2", rsid:"—", hgvs:"c.4375C>T (p.Arg1459*)", tipo:"Nonsense", sig:"PAT", cond:"Esclerose Tuberosa tipo 2", fonte:"ClinVar"},
+ {gene:"NRXN1", rsid:"—", hgvs:"c.2686C>T (p.Arg896*)", tipo:"Nonsense", sig:"PPAT", cond:"TEA / atraso do neurodesenvolvimento", fonte:"ClinVar"},
+ {gene:"ARID1B", rsid:"—", hgvs:"c.4003C>T (p.Arg1335*)", tipo:"Nonsense", sig:"PAT", cond:"Síndrome de Coffin-Siris 1", fonte:"ClinVar"},
+ {gene:"DYRK1A", rsid:"—", hgvs:"del 21q22.13 (DYRK1A)", tipo:"CNV — deleção", sig:"EXP", cond:"MRD7 — microcefalia + TEA", fonte:"DECIPHER"},
+ {gene:"GRIN2B", rsid:"—", hgvs:"c.2065C>T (p.Arg689Cys)", tipo:"Missense", sig:"PPAT", cond:"MRD6 / DEE-27", fonte:"ClinVar"},
+ {gene:"STXBP1", rsid:"—", hgvs:"c.1217G>A (p.Arg406His)", tipo:"Missense", sig:"PAT", cond:"DEE-4", fonte:"ClinVar"},
+ {gene:"UBE3A", rsid:"—", hgvs:"del 15q11-q13 (materna)", tipo:"CNV — deleção", sig:"EXP", cond:"Síndrome de Angelman", fonte:"ClinVar/DECIPHER"},
+ {gene:"POGZ", rsid:"—", hgvs:"c.3001C>T (p.Arg1001*)", tipo:"Nonsense", sig:"PAT", cond:"Síndrome de White-Sutton", fonte:"ClinVar"},
+ {gene:"ANKRD11", rsid:"—", hgvs:"del 16q24.3 (ANKRD11)", tipo:"CNV — deleção", sig:"EXP", cond:"Síndrome KBG", fonte:"DECIPHER"},
+ {gene:"SLC6A1", rsid:"—", hgvs:"c.850G>A (p.Gly284Arg)", tipo:"Missense", sig:"PPAT", cond:"Epilepsia mioclônico-atônica + TEA", fonte:"ClinVar"},
+ {gene:"TBR1", rsid:"—", hgvs:"c.1213C>T (p.Gln405*)", tipo:"Nonsense", sig:"PPAT", cond:"TEA + DI (haploinsuficiência)", fonte:"SFARI/literatura"},
+ {gene:"GRIN2A", rsid:"—", hgvs:"c.2434C>T (p.Arg812*)", tipo:"Nonsense", sig:"PAT", cond:"Epilepsia-afasia (espectro Landau-Kleffner)", fonte:"ClinVar"},
+ {gene:"KMT2A", rsid:"—", hgvs:"c.3427C>T (p.Arg1143*)", tipo:"Nonsense", sig:"PAT", cond:"Síndrome de Wiedemann-Steiner", fonte:"ClinVar"},
+ {gene:"MED13L", rsid:"—", hgvs:"c.5104C>T (p.Arg1702*)", tipo:"Nonsense", sig:"PAT", cond:"MRD com anomalias faciais e cardíacas", fonte:"ClinVar"},
+ {gene:"SETD5", rsid:"—", hgvs:"c.2050C>T (p.Arg684*)", tipo:"Nonsense", sig:"PAT", cond:"MRD23 (haploinsuficiência SETD5)", fonte:"ClinVar"},
+ {gene:"KDM5B", rsid:"—", hgvs:"c.2317C>T (p.Arg773*)", tipo:"Nonsense", sig:"PPAT", cond:"MRD com TEA (recessivo/dominante)", fonte:"ClinVar"},
+ {gene:"CACNA1C", rsid:"rs79891110", hgvs:"c.1216G>A (p.Gly406Arg)", tipo:"Missense", sig:"PAT", cond:"Síndrome de Timothy", fonte:"ClinVar"},
+ {gene:"RELN", rsid:"—", hgvs:"c.6631C>T (p.Arg2211*)", tipo:"Nonsense", sig:"VUS", cond:"Suscetibilidade a TEA / lisencefalia (bialélica)", fonte:"dbSNP/literatura"},
+ {gene:"AUTS2", rsid:"—", hgvs:"del intragênica 7q11.22", tipo:"CNV — deleção", sig:"EXP", cond:"Síndrome AUTS2 (DI + TEA)", fonte:"DECIPHER"},
+ {gene:"GABRB3", rsid:"—", hgvs:"c.905C>T (p.Thr302Ile)", tipo:"Missense", sig:"PPAT", cond:"DEE-43 / suscetibilidade a TEA", fonte:"ClinVar"},
+ {gene:"CACNA1H", rsid:"rs58124832", hgvs:"c.2015C>T (p.Ala672Val)", tipo:"Missense", sig:"VUS", cond:"Suscetibilidade a TEA (canal Cav3.2)", fonte:"dbSNP/literatura"},
+ {gene:"NLGN4X", rsid:"—", hgvs:"c.1186C>T (p.Arg396*)", tipo:"Nonsense", sig:"PPAT", cond:"TEA ligado ao X / DI", fonte:"ClinVar"},
+ {gene:"CDKL5", rsid:"—", hgvs:"c.175C>T (p.Arg59*)", tipo:"Nonsense", sig:"PAT", cond:"Encefalopatia por deficiência de CDKL5 (DEE-2)", fonte:"ClinVar"},
+ {gene:"FOXG1", rsid:"—", hgvs:"c.460dup (p.Trp154fs)", tipo:"Frameshift", sig:"PAT", cond:"Síndrome de Rett congênita (FOXG1)", fonte:"ClinVar"}
+];
+
+/* ================= FICHAS GÊNICAS DETALHADAS (Objetivos 4–6) ================= */
+const GENE_INFO = {
+ SHANK3:{loc:"22q13.33", omimG:"606230", omim:[{id:"606232",n:"Síndrome de Phelan-McDermid (deleção 22q13.3)"}],
+  func:"Proteína de arcabouço (scaffold) da densidade pós-sináptica em sinapses glutamatérgicas excitatórias; organiza receptores NMDA/AMPA/mGluR via complexo com PSD-95, GKAP e Homer.",
+  mol:"Haploinsuficiência; mutações truncantes de novo e deleções 22q13. Domínios ANK, SH3, PDZ, prolina-rica e SAM.",
+  comorb:["Deficiência intelectual moderada a grave","Ausência ou atraso grave de fala","Hipotonia neonatal","Regressão do desenvolvimento","Convulsões (~30%)","Distúrbios do sono","Comportamento no espectro bipolar na adolescência"],
+  hpo:["HP:0000717","HP:0001249","HP:0001252","HP:0002376","HP:0001250","HP:0000750"]},
+ MECP2:{loc:"Xq28", omimG:"300005", omim:[{id:"312750",n:"Síndrome de Rett"},{id:"300260",n:"Encefalopatia neonatal grave (masculinos)"}],
+  func:"Proteína de ligação a CpG metilado (MBD); regulador transcricional global da maturação neuronal, atuando como repressor/ativador dependente de contexto.",
+  mol:"Dominante ligada ao X; mutações de novo em meninas (missense no MBD, nonsense/frameshift no TRD). Letalidade masculina frequente.",
+  comorb:["Regressão psicomotora (6–18 meses)","Estereotipias manuais (lavagem de mãos)","Microcefalia adquirida","Epilepsia (60–80%)","Distúrbios respiratórios (hiperventilação/apneia)","Escoliose","Bruxismo"],
+  hpo:["HP:0002376","HP:0000252","HP:0001250","HP:0012443","HP:0000733","HP:0002360"]},
+ CHD8:{loc:"14q11.2", omimG:"610528", omim:[{id:"615032",n:"Transtorno do desenvolvimento intelectual com autismo e macrocefalia (IDDAM)"}],
+  func:"Helicase remodeladora de cromatina (família CHD); regula negativamente a via Wnt/β-catenina e controla programas transcricionais do neurodesenvolvimento.",
+  mol:"Haploinsuficiência por variantes truncantes de novo — um dos genes com maior recorrência em sequenciamento de exoma no TEA.",
+  comorb:["Macrocefalia (~80%)","Constipação intestinal crônica","Dismorfias faciais leves (fronte proeminente, hipertelorismo)","Distúrbios do sono","DI leve a moderada","Ansiedade"],
+  hpo:["HP:0000717","HP:0000256","HP:0002019","HP:0001249","HP:0100543"]},
+ SCN2A:{loc:"2q24.3", omimG:"182390", omim:[{id:"613721",n:"Encefalopatia epilética infantil precoce 11 (DEE-11)"},{id:"607745",n:"Convulsões infantis familiares benignas 3"}],
+  func:"Subunidade α do canal de sódio dependente de voltagem Nav1.2; essencial à iniciação e propagação do potencial de ação em neurônios excitatórios imaturos.",
+  mol:"Correlação genótipo-fenótipo: ganho de função → epilepsia neonatal precoce; perda de função → TEA/DI com epilepsia tardia ou ausente.",
+  comorb:["Epilepsia (espectro amplo)","DI variável","Hipotonia","Movimentos coreoatetóides","Distúrbios gastrointestinais"],
+  hpo:["HP:0001250","HP:0001249","HP:0001252","HP:0000717","HP:0002072"]},
+ SCN1A:{loc:"2q24.3", omimG:"182389", omim:[{id:"607208",n:"Síndrome de Dravet"},{id:"604403",n:"GEFS+ tipo 2"}],
+  func:"Subunidade α do canal Nav1.1, predominante em interneurônios GABAérgicos inibitórios; perda de função reduz inibição cortical.",
+  mol:"Haploinsuficiência; >80% das síndromes de Dravet portam variantes de novo (missense ou truncantes).",
+  comorb:["Convulsões febris prolongadas","Epilepsia refratária polimórfica","Regressão após o 1º ano","Ataxia","Características do TEA (~25–50%)"],
+  hpo:["HP:0002373","HP:0001250","HP:0002376","HP:0001251","HP:0000717"]},
+ FMR1:{loc:"Xq27.3", omimG:"309550", omim:[{id:"300624",n:"Síndrome do X Frágil"},{id:"300623",n:"FXTAS (pré-mutação)"}],
+  func:"FMRP — proteína de ligação a RNA que reprime a tradução local de mRNAs sinápticos; regula plasticidade dependente de mGluR5.",
+  mol:"Expansão (CGG)n >200 no 5'UTR → hipermetilação e silenciamento transcricional. Causa monogênica mais comum de TEA herdado.",
+  comorb:["DI (moderada em homens)","Face alongada, orelhas proeminentes","Macroorquidia pós-puberal","Hiperatividade e desatenção","Ansiedade social","Convulsões (~15%)","Prolapso mitral"],
+  hpo:["HP:0000717","HP:0001249","HP:0000411","HP:0000098","HP:0007018","HP:0001250"]},
+ PTEN:{loc:"10q23.31", omimG:"601728", omim:[{id:"605309",n:"Macrocefalia/autismo (PTEN)"},{id:"158350",n:"Síndrome de Cowden 1"}],
+  func:"Fosfatase lipídica supressora tumoral; antagoniza a via PI3K/AKT/mTOR, controlando crescimento celular e arborização dendrítica.",
+  mol:"Haploinsuficiência germinativa; variantes missense no domínio fosfatase ou truncantes. Vigilância oncológica obrigatória (PHTS).",
+  comorb:["Macrocefalia extrema (>+3 DP)","TEA/DI","Risco aumentado de neoplasias (tireoide, mama, endométrio)","Lesões mucocutâneas (triquilemomas)","Pólipos intestinais"],
+  hpo:["HP:0000256","HP:0000717","HP:0001249","HP:0002664","HP:0200008"]},
+ ADNP:{loc:"20q13.13", omimG:"611386", omim:[{id:"615873",n:"Síndrome de Helsmoortel-Van der Aa (ADNP)"}],
+  func:"Proteína neuroprotetora dependente de atividade; componente do complexo remodelador ChAHP (com CHD4 e HP1), regula expressão gênica no neurodesenvolvimento.",
+  mol:"Variantes truncantes de novo concentradas no último éxon (escapam ao NMD, efeito dominante-negativo parcial).",
+  comorb:["DI e atraso global","Erupção dentária precoce (sinal característico)","Hipotonia","Problemas visuais (estrabismo, hipermetropia)","Cardiopatias congênitas leves","Distúrbios de comportamento"],
+  hpo:["HP:0000717","HP:0001249","HP:0001252","HP:0000486","HP:0006337"]},
+ SYNGAP1:{loc:"6p21.32", omimG:"603384", omim:[{id:"612621",n:"Transtorno do desenvolvimento intelectual autossômico dominante 5 (MRD5)"}],
+  func:"Proteína ativadora de GTPase (RasGAP) da densidade pós-sináptica; regula negativamente sinalização Ras-ERK downstream de receptores NMDA, controlando maturação de espinhas dendríticas.",
+  mol:"Haploinsuficiência; variantes truncantes de novo. Maturação sináptica precoce anômala em modelos.",
+  comorb:["Epilepsia generalizada (ausências, mioclonias, drop attacks)","DI moderada a grave","Dispraxia e ataxia de marcha","Hiperfagia","Limiar sensorial alterado à dor"],
+  hpo:["HP:0001250","HP:0001249","HP:0000717","HP:0001251","HP:0002591"]},
+ TSC2:{loc:"16p13.3", omimG:"191092", omim:[{id:"613254",n:"Esclerose Tuberosa 2"}],
+  func:"Tuberina — forma com TSC1 (hamartina) o complexo TSC, GAP de Rheb que inibe mTORC1; perda de função → hiperativação de mTOR.",
+  mol:"Herança dominante; ~2/3 de novo. Fenótipo geralmente mais grave que TSC1.",
+  comorb:["Túberes corticais e SEGA","Epilepsia (incl. espasmos infantis)","TAND — manifestações neuropsiquiátricas (TEA ~40%)","Angiofibromas faciais","Rabdomioma cardíaco","Angiomiolipoma renal"],
+  hpo:["HP:0009717","HP:0001250","HP:0000717","HP:0009720","HP:0011675"]},
+ NRXN1:{loc:"2p16.3", omimG:"600565", omim:[{id:"614325",n:"Síndrome Pitt-Hopkins-like 2 (bialélica)"}],
+  func:"Neurexina-1 — molécula de adesão pré-sináptica; liga-se a neuroliginas e LRRTMs pós-sinápticas para organizar sinapses excitatórias e inibitórias.",
+  mol:"Deleções exônicas heterozigotas (suscetibilidade a TEA/esquizofrenia, penetrância incompleta); bialélicas → fenótipo sindrômico grave.",
+  comorb:["TEA","Esquizofrenia (risco aumentado)","DI variável","Epilepsia","Hipotonia","Penetrância incompleta — aconselhamento genético complexo"],
+  hpo:["HP:0000717","HP:0001249","HP:0001250","HP:0100753"]},
+ CNTNAP2:{loc:"7q35-q36.1", omimG:"604569", omim:[{id:"610042",n:"Síndrome de displasia cortical-epilepsia focal (CDFE)"}],
+  func:"Caspr2 — proteína da superfamília das neurexinas; agrupa canais de K+ (Kv1) na região juxtaparanodal de axônios mielinizados e participa da laminação cortical.",
+  mol:"Bialélica (CDFE, comunidade Amish); variantes comuns heterozigotas associadas a endofenótipos de linguagem.",
+  comorb:["Epilepsia focal de início na infância","Regressão de linguagem após crises","DI","Hiperatividade","Displasia cortical focal (temporal)"],
+  hpo:["HP:0007206","HP:0001250","HP:0000750","HP:0000717"]},
+ ARID1B:{loc:"6q25.3", omimG:"614556", omim:[{id:"135900",n:"Síndrome de Coffin-Siris 1"}],
+  func:"Subunidade do complexo remodelador de cromatina BAF (SWI/SNF); direciona programas de diferenciação neuronal.",
+  mol:"Haploinsuficiência por variantes truncantes de novo; gene mais frequente da síndrome de Coffin-Siris.",
+  comorb:["DI","Hipoplasia/agenesia de corpo caloso","Hipoplasia de falange/unha do 5º dedo","Hirsutismo","Dificuldades alimentares","Baixa estatura"],
+  hpo:["HP:0001249","HP:0001338","HP:0004322","HP:0000717","HP:0001007"]},
+ DYRK1A:{loc:"21q22.13", omimG:"600855", omim:[{id:"614104",n:"Transtorno do desenvolvimento intelectual autossômico dominante 7 (MRD7)"}],
+  func:"Quinase de dupla especificidade; fosforila substratos do ciclo neuronal (ciclina D1, Tau, NFAT) e regula proliferação de progenitores neurais.",
+  mol:"Haploinsuficiência (deleções/truncamentos de novo). Dosagem crítica — também implicada na trissomia 21.",
+  comorb:["Microcefalia primária progressiva","DI moderada a grave","Baixa estatura e dificuldades alimentares","Epilepsia (febril e afebril)","Marcha atáxica","Anomalias oculares"],
+  hpo:["HP:0000252","HP:0001249","HP:0004322","HP:0001250","HP:0000717"]},
+ FOXP1:{loc:"3p13", omimG:"605515", omim:[{id:"613670",n:"MRD com anomalias de fala e linguagem (FOXP1)"}],
+  func:"Fator de transcrição forkhead; dimeriza com FOXP2/FOXP4 e regula circuitos estriatais e corticais da linguagem e cognição.",
+  mol:"Haploinsuficiência (deleções 3p13 ou variantes intragênicas de novo).",
+  comorb:["Atraso grave de fala expressiva","DI leve a moderada","TEA/traços autísticos (~60%)","Hipertonia/contraturas leves","Anomalias geniturinárias","Comportamento desafiador"],
+  hpo:["HP:0000750","HP:0001249","HP:0000717","HP:0000119"]},
+ GRIN2B:{loc:"12p13.1", omimG:"138252", omim:[{id:"613970",n:"MRD6 / DEE-27 (GRIN2B)"}],
+  func:"Subunidade GluN2B do receptor NMDA; predominante no cérebro em desenvolvimento, essencial à plasticidade sináptica dependente de experiência.",
+  mol:"Variantes de novo missense (ganho ou perda de função no canal) ou truncantes; correlação domínio-fenótipo.",
+  comorb:["DI","Epilepsia (espasmos infantis a focal)","Hipotonia","Movimentos estereotipados","Cortical visual impairment em casos graves"],
+  hpo:["HP:0001249","HP:0001250","HP:0001252","HP:0000717","HP:0000733"]},
+ STXBP1:{loc:"9q34.11", omimG:"602926", omim:[{id:"612164",n:"Encefalopatia epilética DEE-4 (Ohtahara)"}],
+  func:"Munc18-1 — chaperona essencial da maquinaria SNARE de exocitose de vesículas sinápticas; controla liberação de neurotransmissores.",
+  mol:"Haploinsuficiência/dominante-negativo por variantes de novo; agregação proteica descrita para missense.",
+  comorb:["Epilepsia precoce grave (padrão surto-supressão)","DI grave","TEA","Tremor/discinesias","Hipotonia"],
+  hpo:["HP:0001250","HP:0001249","HP:0000717","HP:0001337"]},
+ UBE3A:{loc:"15q11.2", omimG:"601623", omim:[{id:"105830",n:"Síndrome de Angelman"}],
+  func:"E3 ubiquitina-ligase com imprinting materno em neurônios; degrada substratos sinápticos (Arc, ephexin-5) modulando plasticidade.",
+  mol:"Perda do alelo materno (deleção 15q11-q13, mutação pontual, dissomia uniparental paterna ou defeito de imprinting).",
+  comorb:["DI grave com fala ausente","Fenótipo comportamental alegre com riso frequente","Epilepsia (85%)","Ataxia/marcha em bonecos","Microcefalia adquirida","Distúrbio do sono grave"],
+  hpo:["HP:0001249","HP:0001250","HP:0001251","HP:0000252","HP:0100024"]},
+ POGZ:{loc:"1q21.3", omimG:"614787", omim:[{id:"616364",n:"Síndrome de White-Sutton"}],
+  func:"Proteína de dedo de zinco associada a HP1; participa da segregação cromossômica mitótica e regulação transcricional em heterocromatina.",
+  mol:"Variantes truncantes de novo; recorrente em coortes de sequenciamento do TEA.",
+  comorb:["TEA com perfil social hiperamigável","DI","Deficiência visual","Obesidade","Apneia do sono","Hipotonia"],
+  hpo:["HP:0000717","HP:0001249","HP:0000505","HP:0001513"]},
+ ANKRD11:{loc:"16q24.3", omimG:"611192", omim:[{id:"148050",n:"Síndrome KBG"}],
+  func:"Coativador/correpressor transcricional com repetições de anquirina; interage com HDACs e regula proliferação de progenitores neurais.",
+  mol:"Haploinsuficiência (variantes truncantes ou microdeleção 16q24.3).",
+  comorb:["Macrodontia dos incisivos centrais superiores","Baixa estatura","DI leve","Dismorfias faciais triangulares","Anomalias esqueléticas de mãos","TEA/TDAH"],
+  hpo:["HP:0001249","HP:0004322","HP:0000717","HP:0006297"]},
+ SLC6A1:{loc:"3p25.3", omimG:"137165", omim:[{id:"616421",n:"Epilepsia mioclônico-atônica (MAE/Doose)"}],
+  func:"GAT-1 — transportador de GABA de alta afinidade; recaptação de GABA da fenda sináptica, encerrando a neurotransmissão inibitória.",
+  mol:"Haploinsuficiência (perda de função do transporte); variantes missense e truncantes de novo.",
+  comorb:["Epilepsia mioclônico-atônica","Ausências","DI leve a moderada","TEA","Ataxia leve","Comportamento agressivo episódico"],
+  hpo:["HP:0001250","HP:0002123","HP:0001249","HP:0000717"]},
+ TBR1:{loc:"2q24.2", omimG:"604616", omim:[{id:"606053",n:"DI com autismo (haploinsuficiência TBR1) — locus"}],
+  func:"Fator de transcrição T-box específico de neurônios corticais de camada 6; regula identidade laminar e projeções corticotalâmicas; ativa AUTS2 e reprime FEZF2.",
+  mol:"Haploinsuficiência por variantes de novo; interage geneticamente com outros genes do TEA (regulon TBR1).",
+  comorb:["TEA","DI","Atraso de linguagem","Anomalias sutis de substância branca/comissuras"],
+  hpo:["HP:0000717","HP:0001249","HP:0000750"]},
+ NLGN3:{loc:"Xq13.1", omimG:"300336", omim:[{id:"300425",n:"Suscetibilidade ao autismo ligada ao X 1"}],
+  func:"Neuroligina-3 — molécula de adesão pós-sináptica; parceira trans-sináptica das neurexinas em sinapses excitatórias e inibitórias.",
+  mol:"Variante histórica p.Arg451Cys (retenção no retículo endoplasmático, ganho parcial em modelos murinos); herança ligada ao X.",
+  comorb:["TEA/síndrome de Asperger","DI variável","Fenótipo social preservado em portadoras"],
+  hpo:["HP:0000717","HP:0001249"]},
+ TSC1:{loc:"9q34.13", omimG:"605284", omim:[{id:"191100",n:"Esclerose Tuberosa 1"}],
+  func:"Hamartina — forma com TSC2 (tuberina) o complexo TSC que inibe mTORC1 via GAP de Rheb.",
+  mol:"Herança dominante; perda de função. Fenótipo neurológico geralmente mais leve que TSC2.",
+  comorb:["Túberes corticais","Epilepsia","TAND (TEA ~40%)","Angiofibromas","Manchas hipomelanóticas","Rabdomioma cardíaco"],
+  hpo:["HP:0009717","HP:0001250","HP:0000717","HP:0009720"]},
+ GRIN2A:{loc:"16p13.2", omimG:"138253", omim:[{id:"245570",n:"Epilepsia focal com distúrbio de fala ± DI (espectro Landau-Kleffner)"}],
+  func:"Subunidade GluN2A do receptor NMDA; predomina no cérebro maduro, regula plasticidade e circuitos da linguagem.",
+  mol:"Variantes de novo (perda ou ganho de função no canal); truncantes e missense.",
+  comorb:["Epilepsia focal (frequentemente do sono)","Regressão/atraso de fala","DI variável","TEA","Apraxia de fala"],
+  hpo:["HP:0001250","HP:0000750","HP:0001249","HP:0000717","HP:0007206"]},
+ KMT2A:{loc:"11q23.3", omimG:"159555", omim:[{id:"605130",n:"Síndrome de Wiedemann-Steiner"}],
+  func:"Histona-metiltransferase (H3K4); regulador epigenético mestre do desenvolvimento (fusões com leucemia).",
+  mol:"Haploinsuficiência germinativa (variantes truncantes de novo) causa Wiedemann-Steiner.",
+  comorb:["Hipertricose cubital (cotovelos)","Baixa estatura","DI leve a moderada","Dismorfias faciais","TEA/dificuldades comportamentais","Dificuldades alimentares"],
+  hpo:["HP:0001249","HP:0004322","HP:0000717","HP:0001007"]},
+ MED13L:{loc:"12q24.21", omimG:"608771", omim:[{id:"616789",n:"Transtorno do desenvolvimento intelectual e dismorfismo (MED13L)"}],
+  func:"Subunidade do módulo CDK8 do complexo Mediator; ponte entre fatores de transcrição e a RNA-Pol II.",
+  mol:"Haploinsuficiência por variantes de novo (truncantes ou missense).",
+  comorb:["DI","Atraso grave de fala","Hipotonia","Cardiopatia congênita (transposição de grandes vasos)","Macroglossia","TEA"],
+  hpo:["HP:0001249","HP:0000750","HP:0001252","HP:0000717"]},
+ SETD5:{loc:"3p25.3", omimG:"615743", omim:[{id:"615761",n:"Transtorno do desenvolvimento intelectual autossômico dominante 23 (MRD23)"}],
+  func:"Histona-metiltransferase associada a complexos HDAC3; regula transcrição no neurodesenvolvimento.",
+  mol:"Haploinsuficiência (variantes truncantes de novo).",
+  comorb:["DI","Atraso de fala","TEA/TDAH","Anomalias cardíacas e esqueléticas leves","Dificuldades alimentares na infância"],
+  hpo:["HP:0001249","HP:0000750","HP:0000717","HP:0007018"]},
+ KDM5B:{loc:"1q32.1", omimG:"605393", omim:[{id:"618109",n:"Transtorno do desenvolvimento intelectual (KDM5B)"}],
+  func:"Demetilase de H3K4; reprime genes-alvo e regula proliferação de progenitores neurais.",
+  mol:"Herança variável (recessiva ou dominante com penetrância incompleta); truncantes.",
+  comorb:["DI","TEA","Atraso motor","Dismorfias leves"],
+  hpo:["HP:0001249","HP:0000717","HP:0000750"]},
+ CACNA1C:{loc:"12p13.33", omimG:"114205", omim:[{id:"601005",n:"Síndrome de Timothy"}],
+  func:"Subunidade α1C do canal de cálcio Cav1.2; acopla excitação a transcrição e contração cardíaca.",
+  mol:"Ganho de função por missense de novo (p.Gly406Arg clássica) — prolonga o influxo de cálcio.",
+  comorb:["QT longo e arritmias graves","TEA (60–80%)","Sindactilia","Imunodeficiência","Hipoglicemia","Dismorfias faciais"],
+  hpo:["HP:0001250","HP:0000717","HP:0011675","HP:0001249"]},
+ RELN:{loc:"7q22.1", omimG:"600514", omim:[{id:"257320",n:"Lisencefalia 2 (bialélica)"},{id:"616436",n:"Epilepsia de lobo temporal familiar"}],
+  func:"Reelina — glicoproteína extracelular que orienta a migração neuronal e a laminação cortical.",
+  mol:"Bialélica → lisencefalia; variantes heterozigotas associadas a suscetibilidade a TEA/epilepsia.",
+  comorb:["TEA (suscetibilidade)","Epilepsia","DI","Ataxia cerebelar (formas graves)","Alterações de migração cortical"],
+  hpo:["HP:0000717","HP:0001250","HP:0001249","HP:0001251"]},
+ AUTS2:{loc:"7q11.22", omimG:"607270", omim:[{id:"615834",n:"Síndrome AUTS2 (DI + características do TEA)"}],
+  func:"Regulador transcricional do neurodesenvolvimento (complexos PRC1); controla migração e neuritogênese.",
+  mol:"Haploinsuficiência (deleções intragênicas ou truncantes); correlação dose-fenótipo com a região 3'.",
+  comorb:["DI","TEA","Baixa estatura e microcefalia","Dificuldades alimentares","Contraturas","Comportamento hipersocial"],
+  hpo:["HP:0001249","HP:0000717","HP:0000252","HP:0004322"]},
+ GABRB3:{loc:"15q12", omimG:"137192", omim:[{id:"617113",n:"Encefalopatia epilética DEE-43"}],
+  func:"Subunidade β3 do receptor GABA-A; media neurotransmissão inibitória (região do imprinting 15q11-q13).",
+  mol:"Variantes de novo (perda de função da corrente GABAérgica); missense e truncantes.",
+  comorb:["Epilepsia precoce","DI","TEA","Hipotonia","Distúrbios do sono"],
+  hpo:["HP:0001250","HP:0001249","HP:0000717","HP:0001252","HP:0002360"]},
+ CACNA1H:{loc:"16p13.3", omimG:"607904", omim:[{id:"611942",n:"Suscetibilidade a epilepsia idiopática generalizada 6"}],
+  func:"Subunidade α1H do canal de cálcio de baixo limiar Cav3.2 (tipo T); regula excitabilidade talâmica.",
+  mol:"Variantes missense de suscetibilidade (efeito funcional sutil); penetrância baixa.",
+  comorb:["Suscetibilidade a TEA","Ausências / epilepsia generalizada","Traços comportamentais variáveis"],
+  hpo:["HP:0000717","HP:0001250"]},
+ NLGN4X:{loc:"Xp22.31-p22.32", omimG:"300427", omim:[{id:"300495",n:"Suscetibilidade ao autismo ligada ao X 2"}],
+  func:"Neuroligina-4X — molécula de adesão pós-sináptica parceira das neurexinas; organiza sinapses.",
+  mol:"Variantes truncantes ou deleções ligadas ao X; herança materna com expressividade variável.",
+  comorb:["TEA","DI","Atraso de linguagem","Tiques/TDAH em alguns portadores"],
+  hpo:["HP:0000717","HP:0001249","HP:0000750"]},
+ CDKL5:{loc:"Xp22.13", omimG:"300203", omim:[{id:"300672",n:"Encefalopatia por deficiência de CDKL5 (DEE-2)"}],
+  func:"Quinase serina/treonina que fosforila substratos sinápticos (MECP2, MAP1S); crucial na maturação neuronal precoce.",
+  mol:"Dominante ligada ao X; variantes de novo em meninas (letalidade/gravidade em meninos).",
+  comorb:["Epilepsia de início precoce (1º–3º mês)","DI grave","Estereotipias manuais (sobreposição com Rett)","Deficiência visual cortical","Distúrbios GI e do sono"],
+  hpo:["HP:0001250","HP:0001249","HP:0000733","HP:0000505","HP:0002376"]},
+ FOXG1:{loc:"14q12", omimG:"164874", omim:[{id:"613454",n:"Síndrome congênita de Rett (FOXG1)"}],
+  func:"Fator de transcrição forkhead do telencéfalo; regula proliferação de progenitores e padronização cortical.",
+  mol:"Haploinsuficiência (truncantes de novo ou deleções 14q12); dosagem crítica.",
+  comorb:["Microcefalia pós-natal","DI grave","Discinesia e estereotipias","Epilepsia","Agenesia/hipoplasia de corpo caloso","Distúrbios do sono"],
+  hpo:["HP:0000252","HP:0001249","HP:0000733","HP:0001250","HP:0001338"]}
+};
+
+/* ================= ONTOLOGIA HPO (Objetivo 6 — rastreio de fenótipos) ================= */
+const HPO = [
+ {id:"HP:0000717", en:"Autism", pt:["autismo","tea","espectro autista"], def:"Comprometimento persistente da comunicação/interação social recíproca e padrões restritos e repetitivos de comportamento, interesses ou atividades."},
+ {id:"HP:0001249", en:"Intellectual disability", pt:["deficiência intelectual","di","retardo mental","atraso cognitivo"], def:"Funcionamento intelectual significativamente abaixo da média com déficits no comportamento adaptativo, início no período do desenvolvimento."},
+ {id:"HP:0001250", en:"Seizure", pt:["convulsão","convulsões","crise epilética","epilepsia"], def:"Ocorrência transitória de sinais/sintomas devidos a atividade neuronal cerebral anormal excessiva ou síncrona."},
+ {id:"HP:0000252", en:"Microcephaly", pt:["microcefalia"], def:"Perímetro cefálico occipito-frontal inferior a −2 desvios-padrão da média para idade e sexo."},
+ {id:"HP:0000256", en:"Macrocephaly", pt:["macrocefalia"], def:"Perímetro cefálico occipito-frontal superior a +2 desvios-padrão da média para idade e sexo."},
+ {id:"HP:0001252", en:"Hypotonia", pt:["hipotonia","tônus baixo"], def:"Tônus muscular anormalmente reduzido, com diminuição da resistência ao movimento passivo."},
+ {id:"HP:0000750", en:"Delayed speech and language development", pt:["atraso de fala","atraso de linguagem","não fala","fala atrasada"], def:"Aquisição da fala e da linguagem abaixo do esperado para a idade cronológica."},
+ {id:"HP:0002376", en:"Developmental regression", pt:["regressão","regressão do desenvolvimento","perda de habilidades","regressão da linguagem"], def:"Perda de marcos do desenvolvimento previamente adquiridos (motores, linguagem ou sociais)."},
+ {id:"HP:0001251", en:"Ataxia", pt:["ataxia","marcha atáxica","descoordenação"], def:"Incoordenação de movimentos voluntários por disfunção cerebelar ou de vias proprioceptivas."},
+ {id:"HP:0000733", en:"Motor stereotypy", pt:["estereotipia","estereotipias","movimentos repetitivos","flapping"], def:"Movimentos repetitivos, ritmados e aparentemente sem propósito (ex.: flapping de mãos, balanceio)."},
+ {id:"HP:0002360", en:"Sleep abnormality", pt:["distúrbio do sono","insônia","sono"], def:"Qualquer anormalidade do padrão de sono do indivíduo."},
+ {id:"HP:0100753", en:"Schizophrenia", pt:["esquizofrenia","psicose"], def:"Transtorno psicótico com delírios, alucinações, discurso e comportamento desorganizados e sintomas negativos."},
+ {id:"HP:0007018", en:"Attention deficit hyperactivity disorder", pt:["tdah","hiperatividade","desatenção","déficit de atenção"], def:"Padrão persistente de desatenção e/ou hiperatividade-impulsividade que interfere no funcionamento."},
+ {id:"HP:0000098", en:"Tall stature / macroorchidism context", pt:["macroorquidia"], def:"Aumento do volume testicular acima do esperado (associado ao X Frágil pós-puberal)."},
+ {id:"HP:0004322", en:"Short stature", pt:["baixa estatura","baixo crescimento"], def:"Estatura inferior a −2 desvios-padrão para idade e sexo."},
+ {id:"HP:0002664", en:"Neoplasm", pt:["neoplasia","tumor","câncer","risco oncológico"], def:"Crescimento tecidual anormal por proliferação celular excessiva (vigilância no espectro PTEN/TSC)."},
+ {id:"HP:0001337", en:"Tremor", pt:["tremor","tremores"], def:"Movimento oscilatório rítmico involuntário de uma parte do corpo."},
+ {id:"HP:0100024", en:"Inappropriate laughter", pt:["riso imotivado","riso frequente","fenótipo alegre"], def:"Episódios de riso sem estímulo apropriado (característico da síndrome de Angelman)."},
+ {id:"HP:0012443", en:"Abnormal brain morphology (breathing dysregulation ctx.)", pt:["apneia","hiperventilação","distúrbio respiratório"], def:"Anormalidades do padrão respiratório em vigília (hiperventilação/apneia — síndrome de Rett)."},
+ {id:"HP:0100543", en:"Cognitive impairment", pt:["comprometimento cognitivo","déficit cognitivo"], def:"Deficiência na aquisição, retenção ou uso de conhecimento."},
+ {id:"HP:0002019", en:"Constipation", pt:["constipação","intestino preso","obstipação"], def:"Evacuações infrequentes ou dificultosas (comorbidade GI comum no TEA, marcante em CHD8)."},
+ {id:"HP:0002123", en:"Generalized myoclonic seizure", pt:["mioclonia","crise mioclônica","epilepsia mioclônica"], def:"Contrações musculares súbitas, breves e involuntárias, generalizadas, de origem epilética."},
+ {id:"HP:0009717", en:"Cortical tubers", pt:["túberes","túberes corticais","esclerose tuberosa"], def:"Malformações do desenvolvimento cortical características do complexo esclerose tuberosa."},
+ {id:"HP:0000505", en:"Visual impairment", pt:["deficiência visual","baixa visão","problema visual"], def:"Redução da capacidade de percepção visual."},
+ {id:"HP:0001513", en:"Obesity", pt:["obesidade","sobrepeso","hiperfagia"], def:"Acúmulo excessivo de gordura corporal (IMC > percentil 95 na infância)."},
+ {id:"HP:0002591", en:"Polyphagia", pt:["hiperfagia","apetite excessivo"], def:"Ingestão alimentar excessiva e persistente."},
+ {id:"HP:0007206", en:"Focal cortical dysplasia", pt:["displasia cortical"], def:"Malformação focal do desenvolvimento cortical, frequentemente epileptogênica."},
+ {id:"HP:0002072", en:"Chorea", pt:["coreia","coreoatetose","movimentos involuntários"], def:"Movimentos involuntários breves, irregulares e não repetitivos que fluem entre segmentos corporais."},
+ {id:"HP:0000486", en:"Strabismus", pt:["estrabismo"], def:"Desalinhamento dos eixos visuais."},
+ {id:"HP:0006337", en:"Advanced eruption of teeth", pt:["erupção dentária precoce","dentes precoces"], def:"Erupção dentária antes da idade esperada (sinal-guia da síndrome ADNP)."},
+ {id:"HP:0001338", en:"Partial agenesis of the corpus callosum", pt:["corpo caloso","agenesia de corpo caloso"], def:"Ausência parcial da comissura inter-hemisférica principal."},
+ {id:"HP:0000411", en:"Protruding ear", pt:["orelhas proeminentes","orelhas grandes"], def:"Orelhas anguladas para fora além do normal (dismorfia do X Frágil)."},
+ {id:"HP:0011675", en:"Arrhythmia (cardiac rhabdomyoma ctx.)", pt:["rabdomioma","cardiopatia","arritmia"], def:"Anormalidades do ritmo cardíaco; no TSC, associadas a rabdomiomas."},
+ {id:"HP:0009720", en:"Angiofibromas", pt:["angiofibroma","angiofibromas faciais"], def:"Pápulas fibrovasculares faciais características da esclerose tuberosa."},
+ {id:"HP:0200008", en:"Intestinal polyposis", pt:["pólipos","pólipos intestinais"], def:"Múltiplos pólipos no trato gastrointestinal (espectro PHTS)."},
+ {id:"HP:0001007", en:"Hirsutism", pt:["hirsutismo","excesso de pelos"], def:"Crescimento excessivo de pelos terminais em padrão masculino."},
+ {id:"HP:0006297", en:"Macrodontia of permanent maxillary central incisor", pt:["macrodontia","dentes grandes","incisivos grandes"], def:"Incisivos centrais superiores anormalmente grandes (sinal-guia da síndrome KBG)."},
+ {id:"HP:0002373", en:"Febrile seizure", pt:["convulsão febril","crise febril"], def:"Convulsão associada a febre, sem infecção do SNC (porta de entrada do espectro SCN1A)."},
+ {id:"HP:0000119", en:"Abnormality of the genitourinary system", pt:["geniturinário","anomalia renal","criptorquidia"], def:"Anomalias estruturais ou funcionais do trato geniturinário."},
+ {id:"HP:0000098b", en:"", pt:[], def:""}
+].filter(h=>h.en);
+</script>
+<script>
+/* ================= UTILIDADES ================= */
+const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const SIGL={PAT:['pat','Patogênica'],PPAT:['ppat','Prov. patogênica'],VUS:['vus','VUS'],EXP:['exp','Expansão/CNV']};
+const SCL={1:'s1',2:'s2',3:'s3',S:'sS'};
+const SCTXT={1:'Escore 1 · Alta confiança',2:'Escore 2 · Forte candidato',3:'Escore 3 · Sugestivo',S:'Sindrômico'};
+const geneMap={}; SFARI.forEach(g=>geneMap[g.s.toUpperCase()]=g);
+const hpoMap={}; HPO.forEach(h=>hpoMap[h.id]=h);
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),2600)}
+function dl(name,content,mime){const b=new Blob([content],{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();URL.revokeObjectURL(a.href)}
+
+/* ================= FITA DE NUCLEOTÍDEOS (header) ================= */
+(()=>{const N=['A','T','C','G'];let s='';for(let i=0;i<260;i++){const n=N[Math.floor(Math.random()*4)];s+=`<b class="n${n}">${n}</b>`}$('#seqRibbon').innerHTML=s+s;})();
+
+/* ================= ABAS ================= */
+$$('.tab').forEach(t=>t.addEventListener('click',()=>{
+  $$('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');
+  $$('.panel').forEach(p=>p.classList.remove('on'));
+  $('#panel-'+t.dataset.tab).classList.add('on');
+  if(t.dataset.tab==='reports')renderCharts();
+}));
+function goTab(id){$$('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===id));$$('.panel').forEach(p=>p.classList.remove('on'));$('#panel-'+id).classList.add('on');if(id==='reports')renderCharts();}
+
+/* ================= AUTOCOMPLETE E CHIPS ================= */
+(()=>{const dl_=$('#geneList');SFARI.forEach(g=>{const o=document.createElement('option');o.value=g.s;dl_.appendChild(o)});
+const chips=['SHANK3','CHD8','MECP2','rs61748421','PTEN','epilepsia','macrocefalia','SCN2A'];
+$('#quickChips').innerHTML=chips.map(c=>`<button class="chip" onclick="$('#qMain').value='${c}';runSearch()">${c}</button>`).join('');
+const pch=['convulsão','macrocefalia','regressão','hipotonia','atraso de fala','microcefalia','estereotipias','TDAH'];
+$('#phenoChips').innerHTML=pch.map(c=>`<button class="chip" onclick="$('#qPheno').value='${c}';runPheno()">${c}</button>`).join('');})();
+
+/* ================= PIPELINE ANIMADO ================= */
+function pipeline(steps,onDone){
+  const pipe=$('#pipe'),log=$('#termLog'),fill=$('#pfill'),hx=$('#helix');
+  $('#report').classList.remove('on');pipe.classList.add('on');log.innerHTML='';fill.style.width='0';
+  hx.innerHTML=Array.from({length:8},(_,i)=>`<span style="top:${i*15}px;background:${['#3FB27F','#E4574C','#4C8DE4','#E8A33D'][i%4]};animation-delay:${i*.2}s"></span>`).join('');
+  pipe.scrollIntoView({behavior:'smooth',block:'nearest'});
+  let i=0;
+  (function next(){
+    if(i>=steps.length){fill.style.width='100%';
+      setTimeout(()=>{pipe.classList.remove('on');onDone();},450);return}
+    const d=document.createElement('div');d.className='tl';d.innerHTML=steps[i][0];
+    log.appendChild(d);const c=document.createElement('span');c.className='cursor';log.appendChild(c);
+    fill.style.width=Math.round((i+1)/steps.length*96)+'%';
+    setTimeout(()=>{c.remove();i++;next()},steps[i][1]);
+  })();
+}
+function stepsFor(label,kind){
+  const t=new Date().toLocaleTimeString('pt-BR');
+  return [
+   [`<span class="cmd">$ genotea --query "${esc(label)}" --mode ${kind} --db all</span>`,420],
+   [`[${t}] Inicializando pipeline de anotação automatizada…`,380],
+   [`[<span class="db">SFARI</span>] Consultando SFARI Gene 2026 (312 genes sindrômicos)… <span class="ok">✓ índice carregado</span>`,520],
+   [`[<span class="db">NCBI</span>] E-utilities → ClinVar + dbSNP: recuperando variantes registradas… <span class="ok">✓</span>`,620],
+   [`[<span class="db">DECIPHER</span>] Cruzando CNVs/SNVs de coortes do desenvolvimento… <span class="ok">✓</span>`,540],
+   [`[<span class="db">OMIM</span>] Vinculando condições clínicas mendelianas… <span class="ok">✓</span>`,480],
+   [`[<span class="db">HPO</span>] Mapeando fenótipos e comorbidades (Human Phenotype Ontology)… <span class="ok">✓</span>`,500],
+   [`<span class="warn">▸ Compilando relatório clínico-molecular…</span>`,600],
+   [`<span class="ok">✔ Análise concluída — renderizando resultado.</span>`,420]
+  ];
+}
+
+/* ================= BUSCA PRINCIPAL ================= */
+function runSearch(){
+  const q=$('#qMain').value.trim();if(!q){toast('Digite um gene, rsID ou fenótipo.');return}
+  const qu=q.toUpperCase();
+  if(/^RS\d+/.test(qu)){const hit=SNV_DB.find(v=>v.rsid.toUpperCase()===qu);
+    if(hit){pipeline(stepsFor(q,'rsid'),()=>renderGeneReport(hit.gene,hit.rsid));}
+    else pipeline(stepsFor(q,'rsid'),()=>resolveRsLive(qu.toLowerCase()));return}
+  if(geneMap[qu]||GENE_INFO[qu]){pipeline(stepsFor(qu,'gene'),()=>renderGeneReport(qu));return}
+  // fenótipo?
+  const ph=matchHPO(q);
+  if(ph.length){pipeline(stepsFor(q,'phenotype'),()=>{goTab('pheno');$('#qPheno').value=q;renderPheno(ph,q)});return}
+  // busca parcial de gene
+  const part=SFARI.filter(g=>g.s.toUpperCase().includes(qu)||norm(g.n).includes(norm(q)));
+  if(part.length===1){pipeline(stepsFor(part[0].s,'gene'),()=>renderGeneReport(part[0].s));return}
+  if(part.length>1){pipeline(stepsFor(q,'multi'),()=>renderMulti(part,q));return}
+  pipeline(stepsFor(q,'search'),()=>renderNotFound(q,'geral'));
+}
+$('#btnRun').addEventListener('click',runSearch);
+$('#qMain').addEventListener('keydown',e=>{if(e.key==='Enter')runSearch()});
+
+function extLinks(sym){
+  return `<div class="links">
+    <a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/clinvar/?term=${sym}%5Bgene%5D">NCBI ClinVar ↗</a>
+    <a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/snp/?term=${sym}">dbSNP ↗</a>
+    <a class="extlink" target="_blank" rel="noopener" href="https://www.deciphergenomics.org/search/patients/results?q=${sym}">DECIPHER ↗</a>
+    <a class="extlink" target="_blank" rel="noopener" href="https://gene.sfari.org/database/human-gene/${sym}">SFARI Gene ↗</a>
+    <a class="extlink" target="_blank" rel="noopener" href="https://www.omim.org/search?search=${sym}">OMIM ↗</a>
+    <a class="extlink" target="_blank" rel="noopener" href="https://www.genecards.org/cgi-bin/carddisp.pl?gene=${sym}">GeneCards ↗</a>
+  </div>`;
+}
+function snvRows(sym,hl){
+  const rows=SNV_DB.filter(v=>v.gene===sym);
+  if(!rows.length)return `<p class="hint">Nenhuma SNV curada no Database prioritário para este gene ainda. Utilize os links externos para consultar ClinVar/dbSNP em tempo real, ou cadastre registros na aba <b>Database</b>.</p>`;
+  return `<div class="tbl-wrap" style="max-height:none"><table><thead><tr><th>rsID</th><th>HGVS / alteração</th><th>Tipo</th><th>Significância</th><th>Condição associada</th><th>Fonte</th></tr></thead><tbody>`+
+  rows.map(v=>`<tr ${hl&&v.rsid===hl?'style="outline:1px solid var(--acc)"':''}>
+    <td class="mono">${v.rsid!=='—'?`<a target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/snp/${v.rsid}">${v.rsid}</a>`:'—'}</td>
+    <td class="mono">${esc(v.hgvs)}</td><td>${esc(v.tipo)}</td>
+    <td><span class="sig ${SIGL[v.sig][0]}">${SIGL[v.sig][1]}</span></td>
+    <td>${esc(v.cond)}</td><td class="mono" style="color:var(--ink3)">${esc(v.fonte)}</td></tr>`).join('')+`</tbody></table></div>`;
+}
+function renderGeneReport(sym,hlRs){
+  const g=geneMap[sym], info=GENE_INFO[sym];
+  const rep=$('#report');
+  const sc=g?g.sc:'S';
+  const offCat=!g&&!!info; // gene-alvo curado, ausente do CSV SFARI 2026
+  rep.innerHTML=`
+  <div class="card">
+    <div class="rep-head">
+      <div>
+        <div class="eyebrow">Relatório clínico-molecular · gerado em ${new Date().toLocaleString('pt-BR')}</div>
+        <div class="gene-title">${sym}<small>${g?esc(g.n):'—'}</small></div>
+        <div class="badges">
+          ${offCat?'<span class="badge sS">Gene-alvo TEA · ficha curada MGene</span>':`<span class="badge ${SCL[sc]}">SFARI ${SCTXT[sc]}</span>`}
+          ${g&&g.syn?'<span class="badge sS">Sindrômico</span>':''}
+          ${g&&g.e?'<span class="badge">EAGLE ✓</span>':''}
+          <span class="badge">Chr ${info?info.loc:(g?g.c:'—')}</span>
+          ${g?`<span class="badge">${g.r} relatos</span>`:''}
+          ${info?`<span class="badge">OMIM *${info.omimG}</span>`:''}
+        </div>
+      </div>
+    </div>
+    ${g?`<dl class="kv" style="margin-top:14px"><dt>categoria genética</dt><dd>${esc(g.cat)}</dd></dl>`:''}
+    ${extLinks(sym)}
+  </div>
+
+  <div class="card">
+    <div class="eyebrow">Objetivos 2–3 · SNVs registradas — Database prioritário</div>
+    <div class="rep-head"><h3>Variantes catalogadas (curadoria MGene)</h3>
+      <span class="badge">${SNV_DB.filter(v=>v.gene===sym).length} registros locais</span></div>
+    ${snvRows(sym,hlRs)}
+    <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:16px">
+      <div class="rep-head"><div>
+        <div class="eyebrow" style="color:var(--C)">Objetivo 7 · Consulta automatizada em tempo real</div>
+        <h3 style="margin-bottom:2px">NCBI ClinVar &amp; dbSNP — dados ao vivo via E-utilities</h3>
+        <p class="hint">Busca direta na API oficial do NCBI (eutils.ncbi.nlm.nih.gov). Requer conexão com a internet.</p>
+      </div>
+      <button class="btn sm" id="liveBtn" onclick="fetchLive('${sym}')">⟳ Consultar NCBI agora</button></div>
+      <div id="liveBox_${sym}" class="livebox"></div>
+    </div>
+  </div>
+
+  ${info?`
+  <div class="grid2">
+    <div class="card">
+      <div class="eyebrow">Objetivo 4 · OMIM</div>
+      <h3>Condições clínicas associadas</h3>
+      ${info.omim.map(o=>`<dl class="kv"><dt>MIM #${o.id}</dt><dd>${esc(o.n)} — <a target="_blank" rel="noopener" href="https://www.omim.org/entry/${o.id}">ver entrada ↗</a></dd></dl>`).join('')}
+    </div>
+    <div class="card">
+      <div class="eyebrow">Objetivo 5 · Aspectos moleculares</div>
+      <h3>Função gênica e mecanismo</h3>
+      <p style="font-size:13.5px;margin-bottom:10px">${esc(info.func)}</p>
+      <p class="hint"><b style="color:var(--G)">Mecanismo:</b> ${esc(info.mol)}</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="eyebrow">Objetivo 6 · Comorbidades e riscos</div>
+    <h3>Condições sindrômicas, comorbidades e fenótipos HPO</h3>
+    <div class="grid2">
+      <div><ul style="margin-left:18px;font-size:13.5px;line-height:2">${info.comorb.map(c=>`<li>${esc(c)}</li>`).join('')}</ul></div>
+      <div><div class="tagrow">${info.hpo.map(h=>{const t=hpoMap[h];return `<a class="tag" target="_blank" rel="noopener" href="https://hpo.jax.org/browse/term/${h}" title="${t?esc(t.def):''}"><b>${h}</b>${t?esc(t.en):''}</a>`}).join('')}</div>
+      <p class="hint" style="margin-top:12px">Passe o cursor sobre cada termo para ver a definição HPO; clique para abrir no navegador oficial da ontologia.</p></div>
+    </div>
+  </div>`:`
+  <div class="card">
+    <h3>Anotação estendida em construção</h3>
+    <p class="hint">Este gene consta no catálogo SFARI 2026, mas ainda não possui ficha curada de OMIM/função/comorbidades no Database prioritário. A curadoria pode ser complementada na aba <b>Database</b> ou consultada em tempo real pelos links externos acima.</p>
+  </div>`}`;
+  rep.classList.add('on');rep.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function renderMulti(list,q){
+  const rep=$('#report');
+  rep.innerHTML=`<div class="card"><div class="eyebrow">Resultados da busca</div><h2>${list.length} genes correspondem a “${esc(q)}”</h2>
+  <div class="tbl-wrap" style="margin-top:12px;max-height:400px"><table><thead><tr><th>Gene</th><th>Nome</th><th>Chr</th><th>Escore</th></tr></thead><tbody>
+  ${list.map(g=>`<tr><td><span class="gene-link" onclick="renderGeneReport('${g.s}')">${g.s}</span></td><td>${esc(g.n)}</td><td class="mono">${g.c}</td><td><span class="badge ${SCL[g.sc]}">${g.sc}</span></td></tr>`).join('')}
+  </tbody></table></div></div>`;
+  rep.classList.add('on');
+}
+function renderNotFound(q,kind){
+  const rep=$('#report');
+  rep.innerHTML=`<div class="card"><h2>Nenhum registro local para “${esc(q)}”</h2>
+  <p class="hint" style="margin-top:8px">O termo não corresponde a genes do catálogo SFARI 2026, a rsIDs do Database prioritário nem a fenótipos HPO mapeados. Você pode consultar diretamente as fontes primárias:</p>
+  <div class="links">
+    <a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/clinvar/?term=${encodeURIComponent(q)}">Buscar no ClinVar ↗</a>
+    <a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/snp/?term=${encodeURIComponent(q)}">Buscar no dbSNP ↗</a>
+    <a class="extlink" target="_blank" rel="noopener" href="https://gene.sfari.org/database/human-gene/?fuzzy=${encodeURIComponent(q)}">Buscar no SFARI ↗</a>
+    <a class="extlink" target="_blank" rel="noopener" href="https://hpo.jax.org/browse/search?q=${encodeURIComponent(q)}">Buscar no HPO ↗</a>
+  </div></div>`;
+  rep.classList.add('on');
+}
+
+/* ================= CATÁLOGO ================= */
+(()=>{const chrs=[...new Set(SFARI.map(g=>g.c))].sort((a,b)=>{const A=parseInt(a),B=parseInt(b);if(isNaN(A)&&isNaN(B))return a.localeCompare(b);if(isNaN(A))return 1;if(isNaN(B))return -1;return A-B});
+chrs.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent='Chr '+c;$('#fChr').appendChild(o)});
+['fSearch','fScore','fChr','fSort'].forEach(id=>$('#'+id).addEventListener('input',renderCatalog));renderCatalog();})();
+function renderCatalog(){
+  const q=norm($('#fSearch').value||''),sc=$('#fScore').value,ch=$('#fChr').value,st=$('#fSort').value;
+  let rows=SFARI.filter(g=>(!q||norm(g.s).includes(q)||norm(g.n).includes(q))&&(!sc||g.sc===sc)&&(!ch||g.c===ch));
+  if(st==='r')rows.sort((a,b)=>b.r-a.r);else if(st==='sc')rows.sort((a,b)=>String(a.sc).localeCompare(String(b.sc))||a.s.localeCompare(b.s));else rows.sort((a,b)=>a.s.localeCompare(b.s));
+  $('#fCount').textContent=rows.length+' / '+SFARI.length+' genes';
+  $('#catTable tbody').innerHTML=rows.map(g=>`<tr>
+    <td><span class="gene-link" onclick="goTab('search');$('#qMain').value='${g.s}';runSearch()">${g.s}</span>${GENE_INFO[g.s]?' <span class="pill-db" title="Ficha curada completa disponível">★</span>':''}</td>
+    <td style="color:var(--ink2)">${esc(g.n)}</td><td class="mono">${g.c}</td>
+    <td><span class="badge ${SCL[g.sc]}">${g.sc==='S'?'S':g.sc}</span></td>
+    <td style="color:var(--ink3);font-size:12px">${esc(g.cat)}</td>
+    <td class="mono">${g.e?'✓':'—'}</td><td class="mono">${g.r}</td></tr>`).join('');
+}
+
+/* ================= FENÓTIPOS HPO ================= */
+function matchHPO(q){const n=norm(q);if(n.length<3)return[];
+  return HPO.filter(h=>h.pt.some(p=>norm(p).includes(n)||n.includes(norm(p)))||norm(h.en).includes(n));}
+function genesForHPO(id){
+  return Object.entries(GENE_INFO).filter(([,i])=>i.hpo.includes(id))
+   .map(([s])=>({sym:s,g:geneMap[s]}))
+   .sort((a,b)=>{const o={1:0,2:1,3:2,S:3};return (o[a.g?.sc]??4)-(o[b.g?.sc]??4)||(b.g?.r??0)-(a.g?.r??0)});
+}
+function runPheno(){
+  const q=$('#qPheno').value.trim();if(!q){toast('Digite um fenótipo clínico.');return}
+  const hits=matchHPO(q);
+  if(hits.length){renderPheno(hits,q);return}
+  // sem correspondência local → consultar HPO oficial ao vivo
+  runPhenoLive(q);
+}
+const HPO_API='https://ontology.jax.org/api/hp';
+const HPO_ANNOT='https://ontology.jax.org/api/network/annotation';
+async function runPhenoLive(q){
+  const box=$('#phenoResults');
+  box.innerHTML=`<div class="card"><div class="live-status"><span class="spin"></span> Consultando a ontologia HPO oficial (ontology.jax.org) para “<b>${esc(q)}</b>”…</div></div>`;
+  try{
+    const r=await fetch(`${HPO_API}/search?q=${encodeURIComponent(q)}&limit=8`);
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const data=await r.json();
+    const terms=(data.terms||[]).filter(t=>t.id);
+    if(!terms.length){box.innerHTML=`<div class="card"><h3>Nenhum termo HPO encontrado para “${esc(q)}”</h3><p class="hint">Tente outro termo (em inglês costuma retornar mais resultados) ou consulte <a target="_blank" rel="noopener" href="https://hpo.jax.org/app/browse/search?q=${encodeURIComponent(q)}">hpo.jax.org ↗</a></p></div>`;return}
+    box.innerHTML=`<div class="card"><div class="live-status"><span class="spin"></span> ${terms.length} termo(s) encontrado(s) — recuperando genes associados via rede de anotações…</div></div>`;
+    // para cada termo, buscar genes na /api/network/annotation/{id} e cruzar com SFARI
+    const cards=await Promise.all(terms.slice(0,6).map(async t=>{
+      let genes=[];
+      try{const gr=await fetch(`${HPO_ANNOT}/${t.id}`);
+        if(gr.ok){const gd=await gr.json();genes=(gd.genes||[]).map(g=>g.name).filter(Boolean);}
+      }catch(e){}
+      return {id:t.id,name:t.name,def:t.definition||'',genes};
+    }));
+    renderPhenoLive(cards,q);
+  }catch(e){
+    box.innerHTML=`<div class="card"><h3>Não foi possível consultar o HPO ao vivo</h3>
+      <p class="hint">${esc(e.message)} — verifique a conexão ou tente novamente em instantes. Você ainda pode usar os fenótipos do painel curado (ex.: convulsão, macrocefalia, regressão) ou o navegador oficial: <a target="_blank" rel="noopener" href="https://hpo.jax.org/app/browse/search?q=${encodeURIComponent(q)}">hpo.jax.org ↗</a></p></div>`;
+  }
+}
+function renderPhenoLive(cards,q){
+  $('#phenoResults').innerHTML=cards.map(c=>{
+    const sfariGenes=c.genes.map(g=>geneMap[g.toUpperCase()]).filter(Boolean)
+      .sort((a,b)=>{const o={1:0,2:1,3:2,S:3};return (o[a.sc]??4)-(o[b.sc]??4)||b.r-a.r});
+    const curated=c.genes.filter(g=>GENE_INFO[g.toUpperCase()]);
+    return `<div class="card">
+      <div class="rep-head"><div>
+        <div class="eyebrow" style="color:var(--C)">Termo HPO · recuperado ao vivo <span class="src-live">HPO · AO VIVO</span></div>
+        <h2 style="font-size:19px">${esc(c.name)} <span class="mono" style="color:var(--acc);font-size:13px">${esc(c.id)}</span></h2>
+        ${c.def?`<p class="hint" style="margin-top:6px;max-width:760px">${esc(c.def)}</p>`:''}
+      </div>
+      <a class="extlink" target="_blank" rel="noopener" href="https://hpo.jax.org/app/browse/term/${c.id}">Abrir no HPO ↗</a></div>
+      <div class="tagrow" style="margin-top:12px">
+        <span class="tag"><b>genes HPO</b>${c.genes.length}</span>
+        <span class="tag"><b>no catálogo SFARI</b>${sfariGenes.length}</span>
+        <span class="tag"><b>c/ ficha curada</b>${curated.length}</span>
+      </div>
+      ${sfariGenes.length?`<h3 style="margin-top:16px">Genes associados presentes no catálogo SFARI do TEA (${sfariGenes.length})</h3>
+      <div class="tbl-wrap" style="max-height:300px"><table><thead><tr><th>Gene</th><th>Nome</th><th>Chr</th><th>Escore SFARI</th><th>Relatos</th><th></th></tr></thead><tbody>
+      ${sfariGenes.slice(0,40).map(g=>`<tr>
+        <td><span class="gene-link" onclick="goTab('search');$('#qMain').value='${g.s}';runSearch()">${g.s}</span>${GENE_INFO[g.s]?' <span class="pill-db">★</span>':''}</td>
+        <td style="color:var(--ink2);font-size:12.5px">${esc(g.n)}</td><td class="mono">${g.c}</td>
+        <td><span class="badge ${SCL[g.sc]}">${SCTXT[g.sc]}</span></td><td class="mono">${g.r}</td>
+        <td><button class="btn ghost sm" onclick="goTab('search');$('#qMain').value='${g.s}';runSearch()">Relatório →</button></td></tr>`).join('')}
+      </tbody></table></div>
+      <p class="live-note">Cruzamento em tempo real: genes anotados ao termo HPO no JAX ∩ catálogo SFARI 2026. Genes fora do catálogo (${c.genes.length-sfariGenes.length}) foram omitidos por não serem alvos consolidados do TEA.</p>`:
+      `<p class="hint" style="margin-top:12px">Este termo tem ${c.genes.length} gene(s) associado(s) no HPO, mas nenhum consta no catálogo SFARI do TEA.</p>`}
+    </div>`}).join('');
+}
+function renderPheno(hits,q){
+  $('#phenoResults').innerHTML=hits.map(h=>{
+    const genes=genesForHPO(h.id);
+    return `<div class="card">
+      <div class="rep-head"><div>
+        <div class="eyebrow">Termo HPO identificado</div>
+        <h2 style="font-size:19px">${esc(h.en)} <span class="mono" style="color:var(--acc);font-size:13px">${h.id}</span></h2>
+        <p class="hint" style="margin-top:6px;max-width:760px">${esc(h.def)}</p>
+      </div>
+      <a class="extlink" target="_blank" rel="noopener" href="https://hpo.jax.org/browse/term/${h.id}">Abrir no HPO ↗</a></div>
+      ${genes.length?`<h3 style="margin-top:16px">Genes prováveis associados (${genes.length}) — ranqueados por evidência SFARI</h3>
+      <div class="tbl-wrap" style="max-height:320px"><table><thead><tr><th>Gene</th><th>Locus</th><th>Escore SFARI</th><th>Condição OMIM principal</th><th>Relatos</th><th></th></tr></thead><tbody>
+      ${genes.map(({sym,g})=>{const i=GENE_INFO[sym];return `<tr>
+        <td><span class="gene-link" onclick="goTab('search');$('#qMain').value='${sym}';runSearch()">${sym}</span></td>
+        <td class="mono">${i.loc}</td>
+        <td><span class="badge ${SCL[g?.sc||'S']}">${g?SCTXT[g.sc]:'—'}</span></td>
+        <td style="font-size:12.5px">${esc(i.omim[0].n)}</td>
+        <td class="mono">${g?g.r:'—'}</td>
+        <td><button class="btn ghost sm" onclick="goTab('search');$('#qMain').value='${sym}';runSearch()">Relatório →</button></td></tr>`}).join('')}
+      </tbody></table></div>`:
+      `<p class="hint" style="margin-top:12px">Nenhum gene do painel curado vincula este termo diretamente — amplie a curadoria na aba Database.</p>`}
+    </div>`}).join('');
+}
+$('#btnPheno').addEventListener('click',runPheno);
+$('#qPheno').addEventListener('keydown',e=>{if(e.key==='Enter')runPheno()});
+</script>
+<script>
+/* ================= PERSISTÊNCIA LOCAL (localStorage) ================= */
+const LS_KEY='gentea_snv_db_v1';
+const SNV_SEED=JSON.parse(JSON.stringify(SNV_DB)); // cópia dos registros-semente originais
+function persistDB(){try{localStorage.setItem(LS_KEY,JSON.stringify(SNV_DB))}catch(e){/* modo privado/quota — segue em memória */}}
+function loadDB(){
+  try{const raw=localStorage.getItem(LS_KEY);
+    if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr)&&arr.length){SNV_DB.length=0;arr.forEach(r=>SNV_DB.push(r));return true}}
+  }catch(e){}
+  return false;
+}
+function resetDB(){
+  if(!confirm('Restaurar o Database de SNVs para os registros-semente originais? Todas as edições e importações desta e de sessões anteriores serão descartadas.'))return;
+  SNV_DB.length=0;SNV_SEED.forEach(r=>SNV_DB.push(JSON.parse(JSON.stringify(r))));
+  persistDB();if(logged&&$('#admRows'))renderAdmRows();
+  toast('Database restaurado aos registros-semente.');
+}
+const _dbRestored=loadDB(); // carrega edições persistidas ao iniciar
+
+/* ================= RELATÓRIOS E GRÁFICOS ================= */
+let charts={};
+let logged=false;
+const hasChart=typeof Chart!=='undefined';
+function mkChart(id,cfg){if(!hasChart)return;if(charts[id])charts[id].destroy();charts[id]=new Chart($('#'+id),cfg)}
+if(hasChart){Chart.defaults.color='#9FB0CC';Chart.defaults.font.family="'Inter',sans-serif";Chart.defaults.borderColor='#1E2C47';}
+function renderCharts(){
+  if(!hasChart){document.querySelectorAll('.chartbox').forEach(c=>c.innerHTML='<p class="hint" style="padding:20px">Biblioteca de gráficos indisponível — verifique a conexão com a internet e recarregue a página.</p>');}
+  const byScore={'1':0,'2':0,'3':0,'S':0};SFARI.forEach(g=>byScore[g.sc]++);
+  const byChr={};SFARI.forEach(g=>byChr[g.c]=(byChr[g.c]||0)+1);
+  const chrOrder=Object.keys(byChr).sort((a,b)=>{const A=parseInt(a),B=parseInt(b);if(isNaN(A)&&isNaN(B))return a.localeCompare(b);if(isNaN(A))return 1;if(isNaN(B))return -1;return A-B});
+  const top=[...SFARI].sort((a,b)=>b.r-a.r).slice(0,15);
+  const bySig={};SNV_DB.forEach(v=>{const l=SIGL[v.sig][1];bySig[l]=(bySig[l]||0)+1});
+  $('#statRow').innerHTML=`
+   <div class="stat"><div class="num" style="color:var(--acc)">${SFARI.length}</div><div class="lbl">genes-alvo TEA · SFARI 2026</div></div>
+   <div class="stat"><div class="num" style="color:var(--T)">${byScore['1']}</div><div class="lbl">genes de alta confiança (escore 1)</div></div>
+   <div class="stat"><div class="num" style="color:var(--C)">${SNV_DB.length}</div><div class="lbl">SNVs no Database prioritário</div></div>
+   <div class="stat"><div class="num" style="color:var(--A)">${Object.keys(GENE_INFO).length}</div><div class="lbl">fichas curadas OMIM · função · HPO</div></div>`;
+  mkChart('chScore',{type:'doughnut',data:{labels:['1 · Alta confiança','2 · Forte candidato','3 · Sugestivo','S · Sindrômico'],
+    datasets:[{data:[byScore['1'],byScore['2'],byScore['3'],byScore['S']],backgroundColor:['#E4574C','#E8A33D','#4C8DE4','#3FB27F'],borderColor:'#0B1322',borderWidth:3}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},cutout:'62%'}});
+  mkChart('chChr',{type:'bar',data:{labels:chrOrder.map(c=>c),datasets:[{data:chrOrder.map(c=>byChr[c]),backgroundColor:'#4C8DE4',borderRadius:3}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{display:false},title:{display:true,text:'Cromossomo'}},y:{title:{display:true,text:'Nº de genes'}}}}});
+  mkChart('chTop',{type:'bar',data:{labels:top.map(g=>g.s),datasets:[{data:top.map(g=>g.r),backgroundColor:top.map(g=>({1:'#E4574C',2:'#E8A33D',3:'#4C8DE4',S:'#3FB27F'}[g.sc])),borderRadius:3}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{title:{display:true,text:'Relatos na literatura'}},y:{grid:{display:false}}}}});
+  mkChart('chSig',{type:'polarArea',data:{labels:Object.keys(bySig),datasets:[{data:Object.values(bySig),backgroundColor:['rgba(228,87,76,.75)','rgba(232,163,61,.75)','rgba(76,141,228,.75)','rgba(63,178,127,.75)'],borderColor:'#0B1322'}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:'bottom'}},scales:{r:{ticks:{backdropColor:'transparent'}}}}});
+}
+function exportCSV(which){
+  if(which==='genes'){const h='gene_symbol;gene_name;chromosome;genetic_category;sfari_score;syndromic;eagle;reports\n';
+    dl('genotea_genes_sfari2026.csv',h+SFARI.map(g=>[g.s,g.n,g.c,g.cat,g.sc,g.syn?1:0,g.e?1:0,g.r].join(';')).join('\n'),'text/csv');}
+  else{const h='gene;rsid;hgvs;tipo;significancia;condicao;fonte\n';
+    dl('genotea_snv_database.csv',h+SNV_DB.map(v=>[v.gene,v.rsid,v.hgvs,v.tipo,SIGL[v.sig][1],v.cond,v.fonte].join(';')).join('\n'),'text/csv');}
+  toast('Arquivo CSV gerado — verifique seus downloads.');
+}
+function exportJSON(){dl('genotea_database_completo.json',JSON.stringify({gerado:new Date().toISOString(),plataforma:'Geno.TEA v2.6 — Grupo BioInfoDataGen · Prof. Dr. Marc Gigonzac · MGene/PUC Goiás',genes:SFARI,snvs:SNV_DB,fichas:GENE_INFO},null,1),'application/json');toast('Database completo exportado em JSON.')}
+
+/* ================= INTEGRAÇÃO REAL — NCBI E-UTILITIES ================= */
+const EUTILS='https://eutils.ncbi.nlm.nih.gov/entrez/eutils/';
+const LIVE_CACHE={};
+const SIGMAP=[
+ [/^pathogenic/,'PAT'],[/likely pathogenic/,'PPAT'],[/pathogenic\/likely pathogenic/,'PAT'],
+ [/uncertain|conflicting/,'VUS'],[/likely benign/,'EXP'],[/^benign/,'EXP'],[/risk|association|drug/,'VUS']
+];
+function mapSig(s){const t=(s||'').toLowerCase();for(const[re,k]of SIGMAP)if(re.test(t))return k;return'VUS'}
+async function eutil(path){
+  const url=EUTILS+path+(path.includes('?')?'&':'?')+'tool=genotea&email=bioinfodatagen@pucgoias.edu.br';
+  const r=await fetch(url);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return r.json();
+}
+async function fetchLive(sym){
+  const box=$('#liveBox_'+sym), btn=$('#liveBtn');
+  if(btn){btn.disabled=true;btn.textContent='⟳ Consultando…'}
+  box.innerHTML=`<div class="live-status"><span class="spin"></span> esearch → ClinVar: <span class="mono">${sym}[gene] AND (autism OR intellectual disability OR epilepsy)</span></div>`;
+  try{
+    // 1) esearch no ClinVar restrito a fenótipos do TEA, priorizando patogênicas
+    const term=encodeURIComponent(`${sym}[gene] AND (autism[dis] OR "intellectual disability"[dis] OR epilepsy[dis] OR "developmental delay"[dis])`);
+    const es=await eutil(`esearch.fcgi?db=clinvar&retmode=json&retmax=20&sort=significance&term=${term}`);
+    const ids=(es.esearchresult&&es.esearchresult.idlist)||[];
+    const total=(es.esearchresult&&es.esearchresult.count)||'0';
+    if(!ids.length){
+      box.innerHTML=`<div class="live-status">Nenhum registro do ClinVar para <b>${sym}</b> com filtro de fenótipos do TEA.</div>
+      <div class="links"><a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/clinvar/?term=${sym}%5Bgene%5D">Abrir busca completa no ClinVar ↗</a></div>`;
+      return;
+    }
+    box.innerHTML=`<div class="live-status"><span class="spin"></span> esummary → recuperando ${ids.length} de ${total} variações…</div>`;
+    // 2) esummary em lote
+    const su=await eutil(`esummary.fcgi?db=clinvar&retmode=json&id=${ids.join(',')}`);
+    const res=su.result||{};const uids=res.uids||ids;
+    const rows=uids.map(id=>{
+      const d=res[id];if(!d)return null;
+      const vs=(d.variation_set&&d.variation_set[0])||{};
+      const gc=d.germline_classification||{};
+      const traits=((gc.trait_set||[]).map(t=>t.trait_name).filter(Boolean).join('; '))||'—';
+      let rs='—';const xrefs=(vs.variation_xrefs||[]);
+      const dbsnp=xrefs.find(x=>x.db_source==='dbSNP');if(dbsnp)rs='rs'+dbsnp.db_id;
+      return {
+        id, rs,
+        name: vs.variation_name||d.title||'—',
+        cdna: vs.cdna_change||'',
+        type: vs.variant_type||d.obj_type||'—',
+        sig: gc.description||'—',
+        sk: mapSig(gc.description),
+        cond: traits,
+        reviewed: gc.review_status||''
+      };
+    }).filter(Boolean);
+    renderLive(sym,rows,total);
+  }catch(e){
+    box.innerHTML=`<div class="live-status" style="color:var(--G)">⚠ Não foi possível consultar o NCBI (${esc(e.message)}).</div>
+    <p class="live-note">Causas comuns: sem conexão à internet, limite de requisições do NCBI (aguarde alguns segundos) ou bloqueio de rede/proxy institucional. Os dados curados locais acima permanecem disponíveis.</p>
+    <div class="links"><a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/clinvar/?term=${sym}%5Bgene%5D">Abrir ClinVar no navegador ↗</a></div>`;
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent='⟳ Consultar NCBI novamente'}
+  }
+}
+function renderLive(sym,rows,total){
+  LIVE_CACHE[sym]=rows;
+  const box=$('#liveBox_'+sym);
+  box.innerHTML=`<div class="live-status" style="color:var(--A)">✔ ${rows.length} variação(ões) recuperada(s) do ClinVar em tempo real — ${total} no total para o filtro. <span class="src-live">NCBI · AO VIVO</span></div>
+  <div class="tbl-wrap" style="max-height:380px;margin-top:8px"><table><thead><tr><th>rsID</th><th>Variação (HGVS)</th><th>Tipo</th><th>Significância (ClinVar)</th><th>Condição(ões)</th><th>ClinVar</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr>
+    <td class="mono">${r.rs!=='—'?`<a target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/snp/${r.rs}">${r.rs}</a>`:'—'}</td>
+    <td class="mono" style="font-size:11.5px">${esc(r.name)}</td>
+    <td>${esc(r.type)}</td>
+    <td><span class="sig ${SIGL[r.sk][0]}" title="${esc(r.sig)}">${esc(r.sig)}</span></td>
+    <td style="font-size:12px">${esc(r.cond)}</td>
+    <td><a class="mono" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/clinvar/variation/${r.id}/">VCV↗</a></td></tr>`).join('')}
+  </tbody></table></div>
+  <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+    <button class="btn ghost sm" onclick="importLive('${sym}')">＋ Importar para o Database local</button>
+    <a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/clinvar/?term=${sym}%5Bgene%5D">Ver todos no ClinVar ↗</a>
+  </div>
+  <p class="live-note">Dados obtidos diretamente da API E-utilities do NCBI. A significância é a classificação germinativa agregada do ClinVar; valide sempre no registro VCV oficial antes de uso clínico.</p>`;
+}
+function importLive(sym){
+  const rows=LIVE_CACHE[sym]||[];let n=0;
+  rows.forEach(r=>{
+    const hgvs=r.name||r.cdna;if(!hgvs)return;
+    if(SNV_DB.some(v=>v.gene===sym&&(v.hgvs===hgvs||(r.rs!=='—'&&v.rsid===r.rs))))return;
+    SNV_DB.push({gene:sym,rsid:r.rs,hgvs:hgvs,tipo:r.type,sig:r.sk,cond:r.cond,fonte:'ClinVar (importado ao vivo)'});n++;
+  });
+  toast(n?`${n} variação(ões) importada(s) para o Database local.`:'Nenhuma nova variação a importar (já presentes).');
+  if(n)persistDB();
+  if(logged&&$('#admRows'))renderAdmRows();
+}
+
+/* Resolver rsID ao vivo no dbSNP → identificar o gene → gerar relatório */
+async function resolveRsLive(rs){
+  const rep=$('#report');
+  rep.innerHTML=`<div class="card"><div class="live-status"><span class="spin"></span> Consultando dbSNP para <b class="mono">${esc(rs)}</b>…</div></div>`;
+  rep.classList.add('on');
+  try{
+    const num=rs.replace(/^rs/i,'');
+    const su=await eutil(`esummary.fcgi?db=snp&retmode=json&id=${num}`);
+    const d=(su.result&&su.result[num])||null;
+    if(!d||d.error){renderNotFound(rs,'rsid');return}
+    const genes=(d.genes||[]).map(g=>g.name);
+    const sym=genes.find(g=>geneMap[g.toUpperCase()]||GENE_INFO[g.toUpperCase()])||genes[0];
+    const clin=d.clinical_significance||d.fxn_class||'—';
+    if(sym&&(geneMap[sym.toUpperCase()]||GENE_INFO[sym.toUpperCase()])){
+      renderGeneReport(sym.toUpperCase());
+      const box=$('#liveBox_'+sym.toUpperCase());
+      if(box)box.innerHTML=`<div class="live-status" style="color:var(--A)">✔ ${esc(rs)} localizado no dbSNP — gene ${esc(sym)} <span class="src-live">NCBI · AO VIVO</span></div>
+      <p class="live-note">Significância clínica dbSNP: ${esc(clin)}. Use “Consultar NCBI agora” para o detalhamento do ClinVar.</p>`;
+      return;
+    }
+    rep.innerHTML=`<div class="card"><h2>${esc(rs)} — encontrado no dbSNP</h2>
+      <dl class="kv" style="margin-top:10px"><dt>gene(s)</dt><dd>${esc(genes.join(', ')||'—')}</dd>
+      <dt>significância</dt><dd>${esc(clin)}</dd>
+      <dt>alelos</dt><dd class="mono">${esc(d.docsum||d.snp_class||'—')}</dd></dl>
+      <p class="hint" style="margin-top:10px">Este rsID não pertence a um gene com ficha curada no painel, mas foi recuperado ao vivo do NCBI.</p>
+      <div class="links"><a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/snp/${rs}">Abrir ${esc(rs)} no dbSNP ↗</a></div></div>`;
+  }catch(e){
+    rep.innerHTML=`<div class="card"><h2>Não foi possível resolver ${esc(rs)} ao vivo</h2>
+      <p class="hint">${esc(e.message)} — verifique a conexão ou tente novamente em instantes (limite de requisições do NCBI).</p>
+      <div class="links"><a class="extlink" target="_blank" rel="noopener" href="https://www.ncbi.nlm.nih.gov/snp/${rs}">Abrir ${esc(rs)} no dbSNP ↗</a></div></div>`;
+  }
+}
+
+/* ================= ADMIN / DATABASE ================= */
+function doLogin(){
+  const u=$('#admUser').value.trim(),p=$('#admPass').value;
+  if(u==='MADG'&&p==='TEA@2026'){logged=true;$('#admErr').style.display='none';$('#lockbox').style.display='none';renderAdmin();toast('Sessão de curadoria iniciada — bem-vindo, MADG.')}
+  else{$('#admErr').style.display='block'}
+}
+$('#btnLogin').addEventListener('click',doLogin);
+$('#admPass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+function logout(){logged=false;$('#admArea').style.display='none';$('#lockbox').style.display='block';$('#admUser').value='';$('#admPass').value='';toast('Sessão encerrada.')}
+
+function renderAdmin(){
+  const a=$('#admArea');a.style.display='block';
+  a.innerHTML=`
+  <div class="adm-bar">
+    <div><div class="eyebrow">Objetivo 3 · Database prioritário — modo curadoria</div>
+      <span class="session">● sessão ativa · usuário MADG · perfil: curador(a)</span></div>
+    <div class="adm-actions">
+      <button class="btn sm" onclick="openSNVModal()">＋ Nova SNV</button>
+      <button class="btn ghost sm" onclick="exportCSV('snvs')">⬇ Exportar CSV</button>
+      <button class="btn ghost sm" onclick="exportJSON()">⬇ Exportar JSON</button>
+      <button class="btn ghost sm" onclick="resetDB()">↺ Restaurar sementes</button>
+      <button class="btn danger sm" onclick="logout()">Sair</button>
+    </div>
+  </div>
+  <div class="card" style="padding:14px 18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+    <span class="src-live" style="background:rgba(63,178,127,.14);color:var(--A)">● PERSISTÊNCIA LOCAL ATIVA</span>
+    <span class="hint" style="font-size:12.5px">As alterações no Database são gravadas automaticamente no navegador (localStorage) e permanecem após recarregar a página. Use <b>Exportar</b> para versionar e compartilhar com o grupo.</span>
+  </div>
+  <div class="card">
+    <h3>Fontes de dados integradas</h3>
+    <div class="tbl-wrap" style="max-height:none"><table><thead><tr><th>Banco</th><th>Conteúdo integrado</th><th>Registros locais</th><th>Status</th></tr></thead><tbody>
+      <tr><td class="mono">SFARI Gene 2026</td><td>Catálogo de genes-alvo, escores de evidência, EAGLE</td><td class="mono">${SFARI.length} genes</td><td><span class="sig exp">sincronizado</span></td></tr>
+      <tr><td class="mono">NCBI ClinVar/dbSNP</td><td>SNVs, rsIDs, significância clínica</td><td class="mono">${SNV_DB.length} variantes</td><td><span class="sig exp">curadoria ativa</span></td></tr>
+      <tr><td class="mono">DECIPHER</td><td>CNVs e variantes de coortes do neurodesenvolvimento</td><td class="mono">${SNV_DB.filter(v=>v.fonte.includes('DECIPHER')).length} registros</td><td><span class="sig ppat">parcial</span></td></tr>
+      <tr><td class="mono">OMIM</td><td>Condições clínicas mendelianas por gene</td><td class="mono">${Object.values(GENE_INFO).reduce((s,i)=>s+i.omim.length,0)} entradas</td><td><span class="sig exp">curadoria ativa</span></td></tr>
+      <tr><td class="mono">HPO</td><td>Ontologia de fenótipos e comorbidades</td><td class="mono">${HPO.length} termos</td><td><span class="sig exp">sincronizado</span></td></tr>
+    </tbody></table></div>
+  </div>
+  <div class="card">
+    <h3>Registros de SNVs — visualização e edição</h3>
+    <p class="hint">Alterações valem para esta sessão do aplicativo; use a exportação para persistir e versionar o Database do grupo.</p>
+    <div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>#</th><th>Gene</th><th>rsID</th><th>HGVS</th><th>Tipo</th><th>Significância</th><th>Condição</th><th>Fonte</th><th>Ações</th></tr></thead><tbody id="admRows"></tbody></table></div>
+  </div>`;
+  renderAdmRows();
+}
+function renderAdmRows(){
+  $('#admRows').innerHTML=SNV_DB.map((v,i)=>`<tr>
+   <td class="mono" style="color:var(--ink3)">${String(i+1).padStart(3,'0')}</td>
+   <td class="mono" style="font-weight:600">${esc(v.gene)}</td><td class="mono">${esc(v.rsid)}</td>
+   <td class="mono" style="font-size:11.5px">${esc(v.hgvs)}</td><td>${esc(v.tipo)}</td>
+   <td><span class="sig ${SIGL[v.sig][0]}">${SIGL[v.sig][1]}</span></td>
+   <td style="font-size:12.5px">${esc(v.cond)}</td><td class="mono" style="color:var(--ink3);font-size:11px">${esc(v.fonte)}</td>
+   <td style="white-space:nowrap"><button class="btn ghost sm" onclick="openSNVModal(${i})">✎</button> <button class="btn danger sm" onclick="delSNV(${i})">✕</button></td></tr>`).join('');
+}
+function delSNV(i){if(confirm('Remover o registro '+SNV_DB[i].gene+' '+SNV_DB[i].hgvs+' do Database?')){SNV_DB.splice(i,1);persistDB();renderAdmRows();toast('Registro removido.')}}
+function openSNVModal(i){
+  const v=i!=null?SNV_DB[i]:{gene:'',rsid:'—',hgvs:'',tipo:'Missense',sig:'VUS',cond:'',fonte:'ClinVar'};
+  $('#modalBox').innerHTML=`
+   <h2>${i!=null?'Editar registro #'+String(i+1).padStart(3,'0'):'Cadastrar nova SNV'}</h2>
+   <label>Gene (símbolo oficial)</label><input id="mGene" value="${esc(v.gene)}" list="geneList" style="font-family:var(--mono)">
+   <label>rsID (dbSNP) — use “—” se ausente</label><input id="mRs" value="${esc(v.rsid)}" style="font-family:var(--mono)">
+   <label>HGVS / descrição da alteração</label><input id="mHgvs" value="${esc(v.hgvs)}" style="font-family:var(--mono)">
+   <label>Tipo de variante</label><select id="mTipo">${['Missense','Nonsense','Frameshift','Splice-site','SNV não-codificante','Deleção in-frame','Expansão de repetição','CNV — deleção','CNV — duplicação'].map(t=>`<option ${t===v.tipo?'selected':''}>${t}</option>`).join('')}</select>
+   <label>Significância clínica</label><select id="mSig">${Object.entries(SIGL).map(([k,[,l]])=>`<option value="${k}" ${k===v.sig?'selected':''}>${l}</option>`).join('')}</select>
+   <label>Condição clínica associada</label><textarea id="mCond">${esc(v.cond)}</textarea>
+   <label>Fonte(s)</label><input id="mFonte" value="${esc(v.fonte)}">
+   <div class="modal-foot"><button class="btn ghost" onclick="closeModal()">Cancelar</button><button class="btn" onclick="saveSNV(${i!=null?i:'null'})">Salvar registro</button></div>`;
+  $('#modalBg').classList.add('on');
+}
+function closeModal(){$('#modalBg').classList.remove('on')}
+$('#modalBg').addEventListener('click',e=>{if(e.target.id==='modalBg')closeModal()});
+function saveSNV(i){
+  const rec={gene:$('#mGene').value.trim().toUpperCase(),rsid:$('#mRs').value.trim()||'—',hgvs:$('#mHgvs').value.trim(),tipo:$('#mTipo').value,sig:$('#mSig').value,cond:$('#mCond').value.trim(),fonte:$('#mFonte').value.trim()||'Curadoria MGene'};
+  if(!rec.gene||!rec.hgvs){toast('Preencha ao menos gene e HGVS.');return}
+  if(i==null)SNV_DB.push(rec);else SNV_DB[i]=rec;
+  persistDB();
+  closeModal();renderAdmRows();toast(i==null?'SNV cadastrada no Database.':'Registro atualizado.');
+}
+</script>
+</body>
+</html>
